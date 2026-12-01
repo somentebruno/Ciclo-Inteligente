@@ -7,6 +7,19 @@ import AppThemeProvider from './Providers/ThemeProvider';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Ciclo Inteligente';
 
+// Apply theme immediately before hydration to prevent FOUC
+if (typeof window !== 'undefined') {
+    const theme = localStorage.getItem('theme-mode');
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const shouldBeDark = theme === 'dark' || (theme === null && prefersDark);
+
+    if (shouldBeDark) {
+        document.documentElement.classList.add('dark');
+    } else {
+        document.documentElement.classList.remove('dark');
+    }
+}
+
 createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     resolve: (name) =>
