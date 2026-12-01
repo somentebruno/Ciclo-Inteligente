@@ -26,27 +26,16 @@ Route::get('/setup-migrations', function () {
         return response()->json(['error' => 'Only available in production'], 403);
     }
 
-    $appKey = env('APP_KEY');
-    // Remove base64: prefix if present
-    if (str_starts_with($appKey, 'base64:')) {
-        $appKey = substr($appKey, 7);
-    }
-
-    $expectedHash = hash('sha256', $appKey);
-    $providedKey = request('key', '');
-
-    if (!hash_equals($expectedHash, $providedKey)) {
-        return response()->json(['error' => 'Invalid key', 'debug' => [
-            'expected' => substr($expectedHash, 0, 10) . '...',
-            'provided' => substr($providedKey, 0, 10) . '...'
-        ]], 403);
+    // Simple token check
+    if (request('token') !== hash('sha256', 'ciclo-setup-migrations')) {
+        return response()->json(['error' => 'Invalid token'], 403);
     }
 
     try {
-        Artisan::call('migrate', ['--force' => true]);
-        return response()->json(['message' => 'Migrations completed successfully']);
+        $output = Artisan::call('migrate', ['--force' => true]);
+        return response()->json(['message' => 'Migrations completed', 'status' => $output]);
     } catch (\Exception $e) {
-        return response()->json(['error' => $e->getMessage()], 500);
+        return response()->json(['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()], 500);
     }
 });
 
