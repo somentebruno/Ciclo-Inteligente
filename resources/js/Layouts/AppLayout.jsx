@@ -94,7 +94,7 @@ function SidebarToggle({ collapsed, onToggle }) {
                 onClick={onToggle}
                 aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
                 aria-pressed={collapsed}
-                className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 text-slate-300 transition hover:bg-slate-700 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition hover:bg-slate-200 hover:text-slate-900 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
             >
                 <SidebarToggleIcon />
             </button>
@@ -144,7 +144,7 @@ function Sidebar({ currentUrl, currentPlan, onNavigate, collapsed = false, onTog
         : null;
 
     return (
-        <div className="flex h-full flex-col bg-slate-900 text-slate-300">
+        <div className="flex h-full flex-col bg-white text-slate-700 dark:bg-slate-900 dark:text-slate-300">
             <div
                 className={
                     'flex h-16 items-center gap-2 ' + (collapsed ? 'justify-center px-0' : 'px-4')
@@ -154,7 +154,7 @@ function Sidebar({ currentUrl, currentPlan, onNavigate, collapsed = false, onTog
                     CI
                 </span>
                 {!collapsed && (
-                    <span className="whitespace-nowrap text-base font-semibold text-white">
+                    <span className="whitespace-nowrap text-base font-semibold text-slate-900 dark:text-white">
                         Ciclo Inteligente
                     </span>
                 )}
@@ -188,7 +188,7 @@ function Sidebar({ currentUrl, currentPlan, onNavigate, collapsed = false, onTog
                                 ' ' +
                                 (active
                                     ? 'bg-brand-600 text-white'
-                                    : 'text-slate-300 hover:bg-slate-800 hover:text-white')
+                                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white')
                             }
                         >
                             <Icon />
@@ -199,7 +199,7 @@ function Sidebar({ currentUrl, currentPlan, onNavigate, collapsed = false, onTog
             </nav>
 
             {!collapsed && (
-                <div className="border-t border-slate-800 px-6 py-4 text-xs text-slate-500">
+                <div className="border-t border-slate-200 px-6 py-4 text-xs text-slate-400 dark:border-slate-800 dark:text-slate-500">
                     v0.1 · plano de estudos inteligente
                 </div>
             )}
@@ -258,7 +258,7 @@ function UserMenu({ user }) {
 function TopBar({ title, children, user, onMobileMenuToggle, mobileOpen, theme, onThemeChange, isMounted }) {
 
     return (
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between px-4 sm:px-6 bg-base-100 border-b border-base-300">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between px-4 sm:px-6 bg-[#F5F5F5] dark:bg-slate-950">
             {/* Mobile menu toggle */}
             <button
                 type="button"
@@ -400,7 +400,7 @@ export default function AppLayout({ title, children }) {
     };
 
     return (
-        <div className="min-h-screen bg-base-100">
+        <div className="min-h-screen bg-[#F5F5F5] dark:bg-slate-950">
             {title ? <Head title={title} /> : null}
 
             {/* Fixed sidebar (desktop) */}
