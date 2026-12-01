@@ -38,22 +38,31 @@ Route::get('/setup-migrations', function () {
     }
 });
 
-// TEMP debug: reproduz a query do PlanController@index e mostra o erro real
-Route::get('/debug-planos', function (\Illuminate\Http\Request $request) {
+// TEMP debug: faz subrequest completa para /planos com user autenticado
+Route::get('/debug-planos', function () {
     try {
         $user = \App\Models\User::first();
         if (! $user) {
             return response()->json(['error' => 'no user in db']);
         }
         auth()->login($user);
-        $request->setUserResolver(fn () => $user);
-        $controller = app(\App\Http\Controllers\PlanController::class);
-        $response = $controller->index($request);
-        $props = method_exists($response, 'toResponse') ? 'InertiaResponse OK' : get_class($response);
+
+        // Fake request pra /planos como o Inertia faria
+        $subRequest = \Illuminate\Http\Request::create('/planos', 'GET', [], [], [], [
+            'HTTP_X_INERTIA' => 'true',
+            'HTTP_X_INERTIA_VERSION' => '',
+            'HTTP_ACCEPT' => 'application/json',
+        ]);
+        $subRequest->setUserResolver(fn () => $user);
+        $subRequest->setLaravelSession(app('session.store'));
+
+        $response = app()->handle($subRequest);
+        $status = $response->getStatusCode();
+        $body = $response->getContent();
+
         return response()->json([
-            'ok' => true,
-            'response_class' => get_class($response),
-            'note' => 'Controller ran without throwing. The 500 must come from middleware, Inertia rendering, or elsewhere in the request lifecycle.',
+            'status' => $status,
+            'body_preview' => substr($body, 0, 2000),
         ]);
     } catch (\Throwable $e) {
         return response()->json([
@@ -61,7 +70,7 @@ Route::get('/debug-planos', function (\Illuminate\Http\Request $request) {
             'class' => get_class($e),
             'file' => $e->getFile(),
             'line' => $e->getLine(),
-            'trace' => collect($e->getTrace())->take(15)->map(fn ($t) => [
+            'trace' => collect($e->getTrace())->take(20)->map(fn ($t) => [
                 'file' => $t['file'] ?? null,
                 'line' => $t['line'] ?? null,
                 'function' => ($t['class'] ?? '') . ($t['type'] ?? '') . ($t['function'] ?? ''),
