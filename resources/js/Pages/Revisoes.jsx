@@ -68,4 +68,4 @@ export default function Revisoes({ reviews = [], dueToday = 0 }) {
     );
 }
 
-Revisoes.layout = (page) => <AppLayout title="Revisões">{page}</AppLayout>;
+Revisoes.layout = (page) => <AppLayout title="Revisões" subtitle="Revisões programadas">{page}</AppLayout>;

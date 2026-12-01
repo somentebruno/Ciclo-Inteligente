@@ -2239,4 +2239,4 @@ export default function Planejamento({ cycle, nextTaskId, course_subjects: cours
     );
 }
 
-Planejamento.layout = (page) => <AppLayout title="Planejamento">{page}</AppLayout>;
+Planejamento.layout = (page) => <AppLayout title="Planejamento" subtitle="Ciclo de estudos">{page}</AppLayout>;

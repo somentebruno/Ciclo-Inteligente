@@ -89,4 +89,4 @@ export default function PlanoSemanal({ days = [], cycle }) {
     );
 }
 
-PlanoSemanal.layout = (page) => <AppLayout title="Meu plano semanal">{page}</AppLayout>;
+PlanoSemanal.layout = (page) => <AppLayout title="Meu plano semanal" subtitle="Agenda da semana">{page}</AppLayout>;

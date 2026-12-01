@@ -431,4 +431,4 @@ export default function EditalVerticalizado({
     );
 }
 
-EditalVerticalizado.layout = (page) => <AppLayout title="Edital Verticalizado">{page}</AppLayout>;
+EditalVerticalizado.layout = (page) => <AppLayout title="Edital Verticalizado" subtitle="Tópicos do edital">{page}</AppLayout>;

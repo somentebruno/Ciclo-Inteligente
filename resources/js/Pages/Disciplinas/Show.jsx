@@ -162,4 +162,4 @@ export default function DisciplinaShow({ subject, plan_id: planId, stats, topics
     );
 }
 
-DisciplinaShow.layout = (page) => <AppLayout title={page.props.subject?.name ?? 'Disciplina'}>{page}</AppLayout>;
+DisciplinaShow.layout = (page) => <AppLayout title={page.props.subject?.name ?? 'Disciplina'} subtitle="Detalhes da disciplina">{page}</AppLayout>;

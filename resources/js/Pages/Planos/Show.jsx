@@ -430,4 +430,4 @@ export default function PlanoShow({ plan, stats, subjects = [] }) {
     );
 }
 
-PlanoShow.layout = (page) => <AppLayout title={page.props.plan?.name ?? 'Plano'}>{page}</AppLayout>;
+PlanoShow.layout = (page) => <AppLayout title={page.props.plan?.name ?? 'Plano'} subtitle="Detalhes do plano">{page}</AppLayout>;

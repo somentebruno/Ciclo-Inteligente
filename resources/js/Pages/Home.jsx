@@ -95,7 +95,7 @@ export default function Home() {
             : 0;
 
     return (
-        <AppLayout title="Início">
+        <AppLayout title="Início" subtitle="Visão geral do seu dia">
             <div className="space-y-4">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-800">

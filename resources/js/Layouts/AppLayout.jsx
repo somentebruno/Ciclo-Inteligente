@@ -203,7 +203,8 @@ function UserMenu({ user }) {
     );
 }
 
-function TopBar({ title, children, user, onMobileMenuToggle, mobileOpen, theme, onThemeChange, isMounted }) {
+function TopBar({ title, subtitle, children, user, onMobileMenuToggle, mobileOpen, theme, onThemeChange, isMounted }) {
+    const subtitleContent = subtitle ?? children;
 
     return (
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between px-4 sm:px-6 bg-[#F5F5F5] dark:bg-slate-950">
@@ -222,9 +223,11 @@ function TopBar({ title, children, user, onMobileMenuToggle, mobileOpen, theme, 
                 {title && (
                     <div>
                         <h1 className="text-lg font-semibold">{title}</h1>
-                        <p className="text-xs text-base-content/60 mt-0.5">
-                            {children}
-                        </p>
+                        {subtitleContent && (
+                            <p className="text-xs text-base-content/60 mt-0.5">
+                                {subtitleContent}
+                            </p>
+                        )}
                     </div>
                 )}
             </div>
@@ -310,7 +313,7 @@ function FlashToast() {
 }
 
 /* --- Main layout -------------------------------------------------------- */
-export default function AppLayout({ title, children }) {
+export default function AppLayout({ title, subtitle, children }) {
     const { url, props } = usePage();
     const { theme, setTheme } = useTheme();
     const [mounted, setMounted] = useState(false);
@@ -392,6 +395,7 @@ export default function AppLayout({ title, children }) {
                 {/* Top bar */}
                 <TopBar
                     title={title}
+                    subtitle={subtitle}
                     user={auth?.user}
                     mobileOpen={mobileOpen}
                     onMobileMenuToggle={() => setMobileOpen((v) => !v)}
@@ -399,7 +403,7 @@ export default function AppLayout({ title, children }) {
                     onThemeChange={setTheme}
                     isMounted={mounted}
                 >
-                    {userPlans.length > 1 ? (
+                    {!subtitle && userPlans.length > 1 ? (
                         <select
                             value={currentPlan?.id ?? ''}
                             onChange={handlePlanChange}
@@ -412,18 +416,11 @@ export default function AppLayout({ title, children }) {
                                 </option>
                             ))}
                         </select>
-                    ) : currentPlan ? (
+                    ) : !subtitle && currentPlan ? (
                         <span className="text-xs text-slate-600">
                             {currentPlan.name}
                         </span>
-                    ) : (
-                        <Link
-                            href="/planos"
-                            className="text-xs font-medium text-brand-600 hover:text-brand-700"
-                        >
-                            Criar um plano
-                        </Link>
-                    )}
+                    ) : null}
                 </TopBar>
 
                 <main className="px-4 py-6 sm:px-6 lg:px-8">{children}</main>

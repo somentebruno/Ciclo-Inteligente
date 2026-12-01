@@ -150,4 +150,4 @@ export default function Tarefas({ overview, upcoming = [], reviews = [], complet
     );
 }
 
-Tarefas.layout = (page) => <AppLayout title="Minhas tarefas">{page}</AppLayout>;
+Tarefas.layout = (page) => <AppLayout title="Minhas tarefas" subtitle="Lista de tarefas pendentes">{page}</AppLayout>;

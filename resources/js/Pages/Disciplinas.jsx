@@ -27,4 +27,4 @@ export default function Disciplinas({ hasPlan = false, subjects = [] }) {
     );
 }
 
-Disciplinas.layout = (page) => <AppLayout title="Disciplinas">{page}</AppLayout>;
+Disciplinas.layout = (page) => <AppLayout title="Disciplinas" subtitle="Suas disciplinas">{page}</AppLayout>;

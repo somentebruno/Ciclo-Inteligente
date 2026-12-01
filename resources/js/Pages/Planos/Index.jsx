@@ -342,4 +342,4 @@ export default function PlanosIndex({ catalog = [], myPlans = [] }) {
     );
 }
 
-PlanosIndex.layout = (page) => <AppLayout title="Planos">{page}</AppLayout>;
+PlanosIndex.layout = (page) => <AppLayout title="Planos" subtitle="Gerencie seus planos de estudo">{page}</AppLayout>;

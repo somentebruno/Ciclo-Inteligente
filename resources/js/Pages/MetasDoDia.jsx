@@ -103,4 +103,4 @@ export default function MetasDoDia({ metas = [], cycle }) {
     );
 }
 
-MetasDoDia.layout = (page) => <AppLayout title="Metas do dia">{page}</AppLayout>;
+MetasDoDia.layout = (page) => <AppLayout title="Metas do dia" subtitle="Suas metas de hoje">{page}</AppLayout>;

@@ -67,4 +67,4 @@ export default function Desempenho({ hasPlan = false, stats = [], porDisciplina 
     );
 }
 
-Desempenho.layout = (page) => <AppLayout title="Desempenho">{page}</AppLayout>;
+Desempenho.layout = (page) => <AppLayout title="Desempenho" subtitle="Estatísticas e evolução">{page}</AppLayout>;

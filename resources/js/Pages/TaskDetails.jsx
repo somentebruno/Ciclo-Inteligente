@@ -394,5 +394,5 @@ export default function TaskDetails({ task, progress, externalUrl }) {
 }
 
 TaskDetails.layout = (page) => (
-    <AppLayout title={page.props.task?.title ?? 'Tarefa'}>{page}</AppLayout>
+    <AppLayout title={page.props.task?.title ?? 'Tarefa'} subtitle="Detalhes da tarefa">{page}</AppLayout>
 );
