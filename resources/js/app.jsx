@@ -12,11 +12,14 @@ if (typeof window !== 'undefined') {
     const theme = localStorage.getItem('theme-mode');
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     const shouldBeDark = theme === 'dark' || (theme === null && prefersDark);
+    const html = document.documentElement;
 
     if (shouldBeDark) {
-        document.documentElement.classList.add('dark');
+        html.classList.add('dark');
+        html.setAttribute('data-theme', 'dark');
     } else {
-        document.documentElement.classList.remove('dark');
+        html.classList.remove('dark');
+        html.setAttribute('data-theme', 'light');
     }
 }
 

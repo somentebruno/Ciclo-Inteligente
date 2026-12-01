@@ -6,6 +6,60 @@
     color-scheme: light;
 }
 
+html.dark {
+    color-scheme: dark;
+}
+
 body {
     @apply min-h-screen;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Dark mode shims — remap hardcoded Tailwind color classes used widely in   */
+/* the codebase (bg-white, bg-slate-*, text-slate-*, border-slate-*) so they */
+/* adapt automatically when `.dark` is applied to <html>. Prefer DaisyUI's   */
+/* semantic classes (bg-base-100, text-base-content, …) in new UI code.      */
+/* ------------------------------------------------------------------------- */
+@layer utilities {
+    html.dark .bg-white { background-color: rgb(30 41 59); }
+    html.dark .bg-slate-50 { background-color: rgb(15 23 42); }
+    html.dark .bg-slate-100 { background-color: rgb(30 41 59); }
+    html.dark .bg-slate-200 { background-color: rgb(51 65 85); }
+    html.dark .bg-slate-300 { background-color: rgb(71 85 105); }
+
+    html.dark .bg-gray-50 { background-color: rgb(15 23 42); }
+    html.dark .bg-gray-100 { background-color: rgb(30 41 59); }
+    html.dark .bg-gray-200 { background-color: rgb(51 65 85); }
+
+    html.dark .text-slate-900 { color: rgb(241 245 249); }
+    html.dark .text-slate-800 { color: rgb(226 232 240); }
+    html.dark .text-slate-700 { color: rgb(203 213 225); }
+    html.dark .text-slate-600 { color: rgb(148 163 184); }
+    html.dark .text-slate-500 { color: rgb(148 163 184); }
+    html.dark .text-slate-400 { color: rgb(100 116 139); }
+
+    html.dark .text-gray-900 { color: rgb(241 245 249); }
+    html.dark .text-gray-800 { color: rgb(226 232 240); }
+    html.dark .text-gray-700 { color: rgb(203 213 225); }
+    html.dark .text-gray-600 { color: rgb(148 163 184); }
+    html.dark .text-gray-500 { color: rgb(148 163 184); }
+
+    html.dark .border-slate-100 { border-color: rgb(51 65 85); }
+    html.dark .border-slate-200 { border-color: rgb(51 65 85); }
+    html.dark .border-slate-300 { border-color: rgb(71 85 105); }
+    html.dark .border-gray-200 { border-color: rgb(51 65 85); }
+    html.dark .border-gray-300 { border-color: rgb(71 85 105); }
+
+    html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: rgb(51 65 85); }
+    html.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) { border-color: rgb(51 65 85); }
+
+    html.dark .ring-slate-200 { --tw-ring-color: rgb(51 65 85); }
+    html.dark .ring-slate-300 { --tw-ring-color: rgb(71 85 105); }
+
+    html.dark .shadow-sm,
+    html.dark .shadow,
+    html.dark .shadow-md,
+    html.dark .shadow-lg {
+        --tw-shadow-color: rgb(0 0 0 / 0.5);
+    }
 }
