@@ -49,7 +49,12 @@ Route::get('/debug-planos', function (\Illuminate\Http\Request $request) {
         $request->setUserResolver(fn () => $user);
         $controller = app(\App\Http\Controllers\PlanController::class);
         $response = $controller->index($request);
-        return response()->json(['ok' => true, 'status' => $response->getStatusCode()]);
+        $props = method_exists($response, 'toResponse') ? 'InertiaResponse OK' : get_class($response);
+        return response()->json([
+            'ok' => true,
+            'response_class' => get_class($response),
+            'note' => 'Controller ran without throwing. The 500 must come from middleware, Inertia rendering, or elsewhere in the request lifecycle.',
+        ]);
     } catch (\Throwable $e) {
         return response()->json([
             'error' => $e->getMessage(),
