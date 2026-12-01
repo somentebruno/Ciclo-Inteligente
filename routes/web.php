@@ -38,44 +38,6 @@ Route::get('/setup-migrations', function () {
     }
 });
 
-// TEMP debug: faz subrequest completa para /planos com user autenticado
-Route::get('/debug-planos', function () {
-    try {
-        $user = \App\Models\User::first();
-        if (! $user) {
-            return response()->json(['error' => 'no user in db']);
-        }
-        auth()->login($user);
-
-        // Fake request pra /planos como primeiro acesso (sem Inertia headers)
-        $subRequest = \Illuminate\Http\Request::create('/planos', 'GET', [], [], [], [
-            'HTTP_ACCEPT' => 'text/html',
-        ]);
-        $subRequest->setUserResolver(fn () => $user);
-        $subRequest->setLaravelSession(app('session.store'));
-
-        $response = app()->handle($subRequest);
-        $status = $response->getStatusCode();
-        $body = $response->getContent();
-
-        return response()->json([
-            'status' => $status,
-            'body_preview' => substr($body, 0, 2000),
-        ]);
-    } catch (\Throwable $e) {
-        return response()->json([
-            'error' => $e->getMessage(),
-            'class' => get_class($e),
-            'file' => $e->getFile(),
-            'line' => $e->getLine(),
-            'trace' => collect($e->getTrace())->take(20)->map(fn ($t) => [
-                'file' => $t['file'] ?? null,
-                'line' => $t['line'] ?? null,
-                'function' => ($t['class'] ?? '') . ($t['type'] ?? '') . ($t['function'] ?? ''),
-            ])->all(),
-        ], 500);
-    }
-});
 
 /*
 |--------------------------------------------------------------------------
