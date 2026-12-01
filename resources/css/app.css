@@ -14,6 +14,23 @@ body {
     @apply min-h-screen;
 }
 
+@layer components {
+    .sidebar-item-label {
+        font-family: 'Open Sans', sans-serif;
+        font-size: 13px;
+        font-style: normal;
+        font-weight: 500;
+        font-variant: normal;
+        line-height: 19.5px;
+        color: rgb(68, 68, 68);
+        background-color: rgba(0, 0, 0, 0);
+    }
+
+    html.dark .sidebar-item-label {
+        color: rgb(203, 213, 225);
+    }
+}
+
 /* ------------------------------------------------------------------------- */
 /* Dark mode shims — remap hardcoded Tailwind color classes used widely in   */
 /* the codebase (bg-white, bg-slate-*, text-slate-*, border-slate-*) so they */
