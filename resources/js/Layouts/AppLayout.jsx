@@ -68,6 +68,11 @@ const MenuIcon = () => (
         <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5" />
     </svg>
 );
+const SidebarToggleIcon = () => (
+    <svg {...iconProps}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h12A2.25 2.25 0 0120.25 6v12A2.25 2.25 0 0118 20.25H6A2.25 2.25 0 013.75 18V6zM9 3.75v16.5" />
+    </svg>
+);
 const CloseIcon = () => (
     <svg {...iconProps} className="h-6 w-6">
         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -97,7 +102,7 @@ function buildNavigation(currentPlan) {
     ];
 }
 
-function Sidebar({ currentUrl, currentPlan, onNavigate }) {
+function Sidebar({ currentUrl, currentPlan, onNavigate, collapsed = false }) {
     const navigation = buildNavigation(currentPlan);
 
     // Quando mais de um item aponta para o mesmo caminho (ex: "Disciplinas"
@@ -111,14 +116,22 @@ function Sidebar({ currentUrl, currentPlan, onNavigate }) {
 
     return (
         <div className="flex h-full flex-col bg-slate-900 text-slate-300">
-            <div className="flex h-16 items-center gap-2 px-6">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">
+            <div
+                className={
+                    'flex h-16 items-center gap-2 ' + (collapsed ? 'justify-center px-0' : 'px-6')
+                }
+            >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">
                     CI
                 </span>
-                <span className="text-base font-semibold text-white">Ciclo Inteligente</span>
+                {!collapsed && (
+                    <span className="whitespace-nowrap text-base font-semibold text-white">
+                        Ciclo Inteligente
+                    </span>
+                )}
             </div>
 
-            <nav className="flex-1 space-y-1 px-3 py-4">
+            <nav className={'flex-1 space-y-1 py-4 ' + (collapsed ? 'px-2' : 'px-3')}>
                 {navigation.map((item) => {
                     const active = item.href === activeHref;
                     const Icon = item.icon;
@@ -127,23 +140,29 @@ function Sidebar({ currentUrl, currentPlan, onNavigate }) {
                             key={item.name}
                             href={item.href}
                             onClick={onNavigate}
+                            title={collapsed ? item.name : undefined}
+                            aria-label={item.name}
                             className={
-                                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ' +
+                                'flex items-center rounded-lg py-2.5 text-sm font-medium transition ' +
+                                (collapsed ? 'justify-center px-0' : 'gap-3 px-3') +
+                                ' ' +
                                 (active
                                     ? 'bg-brand-600 text-white'
                                     : 'text-slate-300 hover:bg-slate-800 hover:text-white')
                             }
                         >
                             <Icon />
-                            {item.name}
+                            {!collapsed && <span className="whitespace-nowrap">{item.name}</span>}
                         </Link>
                     );
                 })}
             </nav>
 
-            <div className="border-t border-slate-800 px-6 py-4 text-xs text-slate-500">
-                v0.1 · plano de estudos inteligente
-            </div>
+            {!collapsed && (
+                <div className="border-t border-slate-800 px-6 py-4 text-xs text-slate-500">
+                    v0.1 · plano de estudos inteligente
+                </div>
+            )}
         </div>
     );
 }
@@ -185,6 +204,24 @@ function FlashToast() {
 export default function AppLayout({ title, children }) {
     const { url, props } = usePage();
     const [mobileOpen, setMobileOpen] = useState(false);
+    // Sidebar recolhida (só desktop). A escolha fica salva no navegador.
+    const [collapsed, setCollapsed] = useState(() => {
+        try {
+            return localStorage.getItem('sidebar-collapsed') === '1';
+        } catch {
+            return false;
+        }
+    });
+    const toggleCollapsed = () => {
+        setCollapsed((v) => {
+            try {
+                localStorage.setItem('sidebar-collapsed', v ? '0' : '1');
+            } catch {
+                /* localStorage indisponível: segue sem persistir */
+            }
+            return !v;
+        });
+    };
     const { currentPlan, userPlans = [], auth } = props;
 
     const handlePlanChange = (e) => {
@@ -198,8 +235,13 @@ export default function AppLayout({ title, children }) {
             {title ? <Head title={title} /> : null}
 
             {/* Fixed sidebar (desktop) */}
-            <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
-                <Sidebar currentUrl={url} currentPlan={currentPlan} />
+            <aside
+                className={
+                    'fixed inset-y-0 left-0 z-30 hidden overflow-hidden transition-[width] duration-200 lg:block ' +
+                    (collapsed ? 'w-16' : 'w-64')
+                }
+            >
+                <Sidebar currentUrl={url} currentPlan={currentPlan} collapsed={collapsed} />
             </aside>
 
             {/* Mobile off-canvas sidebar */}
@@ -220,7 +262,11 @@ export default function AppLayout({ title, children }) {
             )}
 
             {/* Content column */}
-            <div className="lg:pl-64">
+            <div
+                className={
+                    'transition-[padding] duration-200 ' + (collapsed ? 'lg:pl-16' : 'lg:pl-64')
+                }
+            >
                 {/* Top bar */}
                 <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-slate-200 bg-white px-4 sm:px-6">
                     <button
@@ -231,6 +277,23 @@ export default function AppLayout({ title, children }) {
                     >
                         {mobileOpen ? <CloseIcon /> : <MenuIcon />}
                     </button>
+                    <div className="group relative hidden lg:block">
+                        <button
+                            type="button"
+                            onClick={toggleCollapsed}
+                            aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
+                            aria-pressed={collapsed}
+                            className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-brand-600 transition hover:bg-slate-200"
+                        >
+                            <SidebarToggleIcon />
+                        </button>
+                        <span
+                            role="tooltip"
+                            className="pointer-events-none absolute left-full top-1/2 z-40 ml-2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-slate-700 px-3 py-1.5 text-sm font-semibold text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+                        >
+                            {collapsed ? 'Expandir menu' : 'Recolher menu'}
+                        </span>
+                    </div>
                     {title ? (
                         <h1 className="text-lg font-semibold text-slate-900">{title}</h1>
                     ) : null}
