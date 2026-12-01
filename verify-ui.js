@@ -65,7 +65,7 @@ async function captureScreenshot() {
         console.log('⏳ Aguardando renderização...');
         await page.waitForTimeout(2000);
 
-        console.log('📸 Capturando screenshot (modo claro)...');
+        console.log('📸 Capturando screenshot...');
         await page.screenshot({
             path: 'screenshot-home.png',
             fullPage: false
@@ -73,33 +73,6 @@ async function captureScreenshot() {
 
         console.log('✅ Screenshot salva: screenshot-home.png');
         console.log(`🎯 URL: ${page.url()}`);
-
-        // Test dark mode toggle
-        console.log('🌙 Testando modo escuro...');
-        const themeToggleButton = await page.locator('button[aria-label*="Tema"]');
-        await themeToggleButton.click();
-
-        // Wait for state update and re-render
-        await page.waitForTimeout(500);
-        await page.evaluate(() => {
-            // Force browser reflow
-            void document.documentElement.offsetHeight;
-        });
-        await page.waitForTimeout(1500);
-
-        // Verify dark class is applied
-        const htmlClass = await page.locator('html').getAttribute('class');
-        const bgColor = await page.locator('div').first().evaluate((el) => window.getComputedStyle(el).backgroundColor);
-        console.log(`📋 Classes no HTML: ${htmlClass || 'nenhuma'}`);
-        console.log(`🎨 Cor de fundo: ${bgColor}`);
-
-        console.log('📸 Capturando screenshot (modo escuro)...');
-        await page.screenshot({
-            path: 'screenshot-home-dark.png',
-            fullPage: false
-        });
-
-        console.log('✅ Screenshot salva: screenshot-home-dark.png');
 
         await browser.close();
         process.exit(0);

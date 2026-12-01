@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Head, Link, usePage, router } from '@inertiajs/react';
-import { QuestionMarkCircleIcon, BellIcon, MoonIcon, SunIcon } from '@heroicons/react/24/outline';
+import { QuestionMarkCircleIcon, BellIcon } from '@heroicons/react/24/outline';
 
 /* --- Inline icons (heroicons-style) ------------------------------------- */
 const iconProps = {
@@ -254,7 +254,7 @@ function UserMenu({ user }) {
     );
 }
 
-function TopBar({ title, children, user, onMobileMenuToggle, mobileOpen, isDark, onToggleTheme }) {
+function TopBar({ title, children, user, onMobileMenuToggle, mobileOpen }) {
 
     return (
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between px-4 sm:px-6 bg-base-100 border-b border-base-300">
@@ -301,17 +301,6 @@ function TopBar({ title, children, user, onMobileMenuToggle, mobileOpen, isDark,
                 >
                     <BellIcon className="w-5 h-5" />
                     <span className="absolute -top-1 -right-1 h-2 w-2 bg-error rounded-full"></span>
-                </button>
-
-                {/* Theme toggle */}
-                <button
-                    type="button"
-                    onClick={onToggleTheme}
-                    className="btn btn-ghost btn-sm"
-                    title={isDark ? 'Tema claro' : 'Tema escuro'}
-                    aria-label={isDark ? 'Tema claro' : 'Tema escuro'}
-                >
-                    {isDark ? <SunIcon className="w-5 h-5" /> : <MoonIcon className="w-5 h-5" />}
                 </button>
 
                 {/* User menu */}
@@ -366,24 +355,6 @@ export default function AppLayout({ title, children }) {
             return false;
         }
     });
-    const [isDark, setIsDark] = useState(() => {
-        try {
-            return localStorage.getItem('theme-dark') === '1';
-        } catch {
-            return false;
-        }
-    });
-
-    // Aplicar classe 'dark' ao documentElement quando isDark mudar
-    useEffect(() => {
-        try {
-            if (isDark) {
-                document.documentElement.classList.add('dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-            }
-        } catch {}
-    }, [isDark]);
 
     const toggleCollapsed = () => {
         setCollapsed((v) => {
@@ -451,13 +422,6 @@ export default function AppLayout({ title, children }) {
                     user={auth?.user}
                     mobileOpen={mobileOpen}
                     onMobileMenuToggle={() => setMobileOpen((v) => !v)}
-                    isDark={isDark}
-                    onToggleTheme={() => setIsDark((v) => {
-                        try {
-                            localStorage.setItem('theme-dark', v ? '0' : '1');
-                        } catch {}
-                        return !v;
-                    })}
                 >
                     {userPlans.length > 1 ? (
                         <select
