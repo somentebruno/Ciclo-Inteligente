@@ -79,6 +79,28 @@ const CloseIcon = () => (
     </svg>
 );
 
+function SidebarToggle({ collapsed, onToggle }) {
+    return (
+        <div className="group relative">
+            <button
+                type="button"
+                onClick={onToggle}
+                aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
+                aria-pressed={collapsed}
+                className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 text-slate-300 transition hover:bg-slate-700 hover:text-white"
+            >
+                <SidebarToggleIcon />
+            </button>
+            <span
+                role="tooltip"
+                className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-slate-700 px-3 py-1.5 text-sm font-semibold text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+            >
+                {collapsed ? 'Expandir menu' : 'Recolher menu'}
+            </span>
+        </div>
+    );
+}
+
 /* --- Sidebar navigation ------------------------------------------------- */
 // "Disciplinas" sempre aponta para o plano atualmente selecionado (o mesmo
 // `currentPlan` do seletor no topo) — muda de destino conforme o plano ativo
@@ -102,7 +124,7 @@ function buildNavigation(currentPlan) {
     ];
 }
 
-function Sidebar({ currentUrl, currentPlan, onNavigate, collapsed = false }) {
+function Sidebar({ currentUrl, currentPlan, onNavigate, collapsed = false, onToggle }) {
     const navigation = buildNavigation(currentPlan);
 
     // Quando mais de um item aponta para o mesmo caminho (ex: "Disciplinas"
@@ -118,7 +140,7 @@ function Sidebar({ currentUrl, currentPlan, onNavigate, collapsed = false }) {
         <div className="flex h-full flex-col bg-slate-900 text-slate-300">
             <div
                 className={
-                    'flex h-16 items-center gap-2 ' + (collapsed ? 'justify-center px-0' : 'px-6')
+                    'flex h-16 items-center gap-2 ' + (collapsed ? 'justify-center px-0' : 'px-4')
                 }
             >
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">
@@ -129,7 +151,18 @@ function Sidebar({ currentUrl, currentPlan, onNavigate, collapsed = false }) {
                         Ciclo Inteligente
                     </span>
                 )}
+                {!collapsed && onToggle && (
+                    <div className="ml-auto">
+                        <SidebarToggle collapsed={collapsed} onToggle={onToggle} />
+                    </div>
+                )}
             </div>
+
+            {collapsed && onToggle && (
+                <div className="flex justify-center pb-1">
+                    <SidebarToggle collapsed={collapsed} onToggle={onToggle} />
+                </div>
+            )}
 
             <nav className={'flex-1 space-y-1 py-4 ' + (collapsed ? 'px-2' : 'px-3')}>
                 {navigation.map((item) => {
@@ -237,11 +270,16 @@ export default function AppLayout({ title, children }) {
             {/* Fixed sidebar (desktop) */}
             <aside
                 className={
-                    'fixed inset-y-0 left-0 z-30 hidden overflow-hidden transition-[width] duration-200 lg:block ' +
+                    'fixed inset-y-0 left-0 z-30 hidden transition-[width] duration-200 lg:block ' +
                     (collapsed ? 'w-16' : 'w-64')
                 }
             >
-                <Sidebar currentUrl={url} currentPlan={currentPlan} collapsed={collapsed} />
+                <Sidebar
+                    currentUrl={url}
+                    currentPlan={currentPlan}
+                    collapsed={collapsed}
+                    onToggle={toggleCollapsed}
+                />
             </aside>
 
             {/* Mobile off-canvas sidebar */}
@@ -277,23 +315,6 @@ export default function AppLayout({ title, children }) {
                     >
                         {mobileOpen ? <CloseIcon /> : <MenuIcon />}
                     </button>
-                    <div className="group relative hidden lg:block">
-                        <button
-                            type="button"
-                            onClick={toggleCollapsed}
-                            aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
-                            aria-pressed={collapsed}
-                            className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-brand-600 transition hover:bg-slate-200"
-                        >
-                            <SidebarToggleIcon />
-                        </button>
-                        <span
-                            role="tooltip"
-                            className="pointer-events-none absolute left-full top-1/2 z-40 ml-2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-slate-700 px-3 py-1.5 text-sm font-semibold text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-                        >
-                            {collapsed ? 'Expandir menu' : 'Recolher menu'}
-                        </span>
-                    </div>
                     {title ? (
                         <h1 className="text-lg font-semibold text-slate-900">{title}</h1>
                     ) : null}
