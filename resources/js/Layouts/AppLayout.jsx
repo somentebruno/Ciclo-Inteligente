@@ -309,11 +309,15 @@ function TopBar({ title, children, user, onMobileMenuToggle, mobileOpen, theme, 
                     <button
                         type="button"
                         onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
-                        className="btn btn-ghost btn-sm"
+                        className="btn btn-ghost btn-sm transition-colors"
                         title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
                         aria-label={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
                     >
-                        {theme === 'dark' ? <SunIcon className="w-5 h-5" /> : <MoonIcon className="w-5 h-5" />}
+                        {theme === 'dark' ? (
+                            <SunIcon className="w-5 h-5 transition-transform" />
+                        ) : (
+                            <MoonIcon className="w-5 h-5 transition-transform" />
+                        )}
                     </button>
                 )}
 
