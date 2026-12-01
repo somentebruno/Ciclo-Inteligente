@@ -36,3 +36,6 @@ secrets.*
 
 
 .vercel
+
+.vercel
+.env*
