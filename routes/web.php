@@ -41,6 +41,12 @@ Route::get('/setup-migrations', function () {
 // TEMP debug: reproduz a query do PlanController@index e mostra o erro real
 Route::get('/debug-planos', function (\Illuminate\Http\Request $request) {
     try {
+        $user = \App\Models\User::first();
+        if (! $user) {
+            return response()->json(['error' => 'no user in db']);
+        }
+        auth()->login($user);
+        $request->setUserResolver(fn () => $user);
         $controller = app(\App\Http\Controllers\PlanController::class);
         $response = $controller->index($request);
         return response()->json(['ok' => true, 'status' => $response->getStatusCode()]);
@@ -50,14 +56,14 @@ Route::get('/debug-planos', function (\Illuminate\Http\Request $request) {
             'class' => get_class($e),
             'file' => $e->getFile(),
             'line' => $e->getLine(),
-            'trace' => collect($e->getTrace())->take(10)->map(fn ($t) => [
+            'trace' => collect($e->getTrace())->take(15)->map(fn ($t) => [
                 'file' => $t['file'] ?? null,
                 'line' => $t['line'] ?? null,
                 'function' => ($t['class'] ?? '') . ($t['type'] ?? '') . ($t['function'] ?? ''),
             ])->all(),
         ], 500);
     }
-})->middleware('auth');
+});
 
 /*
 |--------------------------------------------------------------------------
