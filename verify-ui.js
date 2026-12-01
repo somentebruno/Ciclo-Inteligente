@@ -79,12 +79,19 @@ async function captureScreenshot() {
         const themeToggleButton = await page.locator('button[aria-label*="Tema"]');
         await themeToggleButton.click();
 
-        // Wait for Tailwind to apply dark class
+        // Wait for state update and re-render
+        await page.waitForTimeout(500);
+        await page.evaluate(() => {
+            // Force browser reflow
+            void document.documentElement.offsetHeight;
+        });
         await page.waitForTimeout(1500);
 
         // Verify dark class is applied
         const htmlClass = await page.locator('html').getAttribute('class');
+        const bgColor = await page.locator('div').first().evaluate((el) => window.getComputedStyle(el).backgroundColor);
         console.log(`📋 Classes no HTML: ${htmlClass || 'nenhuma'}`);
+        console.log(`🎨 Cor de fundo: ${bgColor}`);
 
         console.log('📸 Capturando screenshot (modo escuro)...');
         await page.screenshot({

@@ -215,12 +215,12 @@ function UserMenu({ user }) {
             <button
                 type="button"
                 onClick={() => setOpen((v) => !v)}
-                className="flex items-center gap-1.5 rounded-lg transition hover:bg-slate-100 dark:hover:bg-slate-800 px-2 py-1"
+                className="btn btn-ghost btn-sm gap-2"
                 aria-label={user.name}
             >
                 <span className="text-right hidden sm:block">
-                    <div className="text-xs font-medium text-slate-900 dark:text-white leading-tight">{user.name}</div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 leading-tight">@{user.email?.split('@')[0] || user.email}</div>
+                    <div className="text-xs font-medium leading-tight">{user.name}</div>
+                    <div className="text-xs opacity-60 leading-tight">@{user.email?.split('@')[0] || user.email}</div>
                 </span>
                 <div className="h-8 w-8 rounded-full bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center text-white font-semibold text-xs flex-shrink-0">
                     {user.name?.charAt(0).toUpperCase()}
@@ -233,17 +233,17 @@ function UserMenu({ user }) {
                         className="fixed inset-0 z-10"
                         onClick={() => setOpen(false)}
                     />
-                    <div className="absolute right-0 top-full mt-2 w-48 rounded-lg bg-white dark:bg-slate-900 shadow-lg ring-1 ring-slate-200 dark:ring-slate-700 z-20">
+                    <div className="absolute right-0 top-full mt-2 w-48 rounded-lg bg-base-100 shadow-lg dropdown-content z-20">
                         <Link
                             href="/profile"
-                            className="block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                            className="block px-4 py-2 text-sm hover:bg-base-200"
                         >
                             Perfil
                         </Link>
                         <button
                             type="button"
                             onClick={() => router.post('/logout')}
-                            className="w-full text-left px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 border-t border-slate-200 dark:border-slate-700"
+                            className="w-full text-left px-4 py-2 text-sm hover:bg-base-200 border-t border-base-200"
                         >
                             Sair
                         </button>
@@ -257,11 +257,11 @@ function UserMenu({ user }) {
 function TopBar({ title, children, user, onMobileMenuToggle, mobileOpen, isDark, onToggleTheme }) {
 
     return (
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between px-4 sm:px-6 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between px-4 sm:px-6 bg-base-100 border-b border-base-300">
             {/* Mobile menu toggle */}
             <button
                 type="button"
-                className="text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100 transition lg:hidden -ml-2"
+                className="btn btn-ghost btn-sm lg:hidden -ml-2"
                 onClick={onMobileMenuToggle}
                 aria-label="Abrir menu"
             >
@@ -272,8 +272,8 @@ function TopBar({ title, children, user, onMobileMenuToggle, mobileOpen, isDark,
             <div className="flex-1 ml-4 lg:ml-0">
                 {title && (
                     <div>
-                        <h1 className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h1>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        <h1 className="text-lg font-semibold">{title}</h1>
+                        <p className="text-xs text-base-content/60 mt-0.5">
                             {children}
                         </p>
                     </div>
@@ -285,7 +285,7 @@ function TopBar({ title, children, user, onMobileMenuToggle, mobileOpen, isDark,
                 {/* Help button */}
                 <button
                     type="button"
-                    className="text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100 transition"
+                    className="btn btn-ghost btn-sm"
                     title="Ajuda"
                     aria-label="Ajuda"
                 >
@@ -295,19 +295,19 @@ function TopBar({ title, children, user, onMobileMenuToggle, mobileOpen, isDark,
                 {/* Notifications */}
                 <button
                     type="button"
-                    className="text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100 transition relative"
+                    className="btn btn-ghost btn-sm relative"
                     title="Notificações"
                     aria-label="Notificações"
                 >
                     <BellIcon className="w-5 h-5" />
-                    <span className="absolute -top-1 -right-1 h-2 w-2 bg-red-500 rounded-full"></span>
+                    <span className="absolute -top-1 -right-1 h-2 w-2 bg-error rounded-full"></span>
                 </button>
 
                 {/* Theme toggle */}
                 <button
                     type="button"
                     onClick={onToggleTheme}
-                    className="text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100 transition"
+                    className="btn btn-ghost btn-sm"
                     title={isDark ? 'Tema claro' : 'Tema escuro'}
                     aria-label={isDark ? 'Tema claro' : 'Tema escuro'}
                 >
@@ -404,7 +404,7 @@ export default function AppLayout({ title, children }) {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 transition-colors">
+        <div className="min-h-screen bg-base-100">
             {title ? <Head title={title} /> : null}
 
             {/* Fixed sidebar (desktop) */}
@@ -486,7 +486,7 @@ export default function AppLayout({ title, children }) {
                     )}
                 </TopBar>
 
-                <main className="px-4 py-6 sm:px-6 lg:px-8 dark:bg-slate-950">{children}</main>
+                <main className="px-4 py-6 sm:px-6 lg:px-8">{children}</main>
             </div>
 
             <FlashToast />
