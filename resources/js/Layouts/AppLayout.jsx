@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Head, Link, usePage, router } from '@inertiajs/react';
+import { QuestionMarkCircleIcon, BellIcon, MoonIcon, SunIcon } from '@heroicons/react/24/outline';
 
 /* --- Inline icons (heroicons-style) ------------------------------------- */
 const iconProps = {
     fill: 'none',
     viewBox: '0 0 24 24',
-    strokeWidth: 1.8,
+    strokeWidth: 2.5,
     stroke: 'currentColor',
-    className: 'h-5 w-5 shrink-0',
+    className: 'h-6 w-6 shrink-0',
 };
 
 const HomeIcon = () => (
@@ -78,6 +79,11 @@ const CloseIcon = () => (
         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
     </svg>
 );
+const ChevronDownIcon = () => (
+    <svg {...iconProps} className="h-4 w-4">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+    </svg>
+);
 
 function SidebarToggle({ collapsed, onToggle }) {
     return (
@@ -108,6 +114,7 @@ function SidebarToggle({ collapsed, onToggle }) {
 function buildNavigation(currentPlan) {
     return [
         { name: 'Home', href: '/home', icon: HomeIcon },
+        { name: 'Planos', href: '/planos', icon: PlansIcon },
         { name: 'Metas do dia', href: '/metas-do-dia', icon: TargetIcon },
         { name: 'Tarefas', href: '/tarefas', icon: TasksIcon },
         { name: 'Revisões', href: '/revisoes', icon: ReviewIcon },
@@ -118,7 +125,6 @@ function buildNavigation(currentPlan) {
             href: currentPlan ? `/planos/${currentPlan.id}` : '/planos',
             icon: GridIcon,
         },
-        { name: 'Planos', href: '/planos', icon: PlansIcon },
         { name: 'Desempenho', href: '/desempenho', icon: ChartIcon },
         { name: 'Edital Verticalizado', href: '/edital-verticalizado', icon: BookIcon },
     ];
@@ -200,6 +206,121 @@ function Sidebar({ currentUrl, currentPlan, onNavigate, collapsed = false, onTog
     );
 }
 
+/* --- User avatar/dropdown ------------------------------------------------ */
+function UserMenu({ user }) {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <div className="relative">
+            <button
+                type="button"
+                onClick={() => setOpen((v) => !v)}
+                className="flex items-center gap-1.5 rounded-lg transition hover:bg-slate-100 dark:hover:bg-slate-800 px-2 py-1"
+                aria-label={user.name}
+            >
+                <span className="text-right hidden sm:block">
+                    <div className="text-xs font-medium text-slate-900 dark:text-white leading-tight">{user.name}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 leading-tight">@{user.email?.split('@')[0] || user.email}</div>
+                </span>
+                <div className="h-8 w-8 rounded-full bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center text-white font-semibold text-xs flex-shrink-0">
+                    {user.name?.charAt(0).toUpperCase()}
+                </div>
+            </button>
+
+            {open && (
+                <>
+                    <div
+                        className="fixed inset-0 z-10"
+                        onClick={() => setOpen(false)}
+                    />
+                    <div className="absolute right-0 top-full mt-2 w-48 rounded-lg bg-white dark:bg-slate-900 shadow-lg ring-1 ring-slate-200 dark:ring-slate-700 z-20">
+                        <Link
+                            href="/profile"
+                            className="block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                        >
+                            Perfil
+                        </Link>
+                        <button
+                            type="button"
+                            onClick={() => router.post('/logout')}
+                            className="w-full text-left px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 border-t border-slate-200 dark:border-slate-700"
+                        >
+                            Sair
+                        </button>
+                    </div>
+                </>
+            )}
+        </div>
+    );
+}
+
+function TopBar({ title, children, user, onMobileMenuToggle, mobileOpen, isDark, onToggleTheme }) {
+
+    return (
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between px-4 sm:px-6 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
+            {/* Mobile menu toggle */}
+            <button
+                type="button"
+                className="text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100 transition lg:hidden -ml-2"
+                onClick={onMobileMenuToggle}
+                aria-label="Abrir menu"
+            >
+                {mobileOpen ? <CloseIcon /> : <MenuIcon />}
+            </button>
+
+            {/* Left: Title + Subtitle */}
+            <div className="flex-1 ml-4 lg:ml-0">
+                {title && (
+                    <div>
+                        <h1 className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h1>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            {children}
+                        </p>
+                    </div>
+                )}
+            </div>
+
+            {/* Right: Actions + Profile */}
+            <div className="flex items-center gap-5 ml-auto">
+                {/* Help button */}
+                <button
+                    type="button"
+                    className="text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100 transition"
+                    title="Ajuda"
+                    aria-label="Ajuda"
+                >
+                    <QuestionMarkCircleIcon className="w-5 h-5" />
+                </button>
+
+                {/* Notifications */}
+                <button
+                    type="button"
+                    className="text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100 transition relative"
+                    title="Notificações"
+                    aria-label="Notificações"
+                >
+                    <BellIcon className="w-5 h-5" />
+                    <span className="absolute -top-1 -right-1 h-2 w-2 bg-red-500 rounded-full"></span>
+                </button>
+
+                {/* Theme toggle */}
+                <button
+                    type="button"
+                    onClick={onToggleTheme}
+                    className="text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100 transition"
+                    title={isDark ? 'Tema claro' : 'Tema escuro'}
+                    aria-label={isDark ? 'Tema claro' : 'Tema escuro'}
+                >
+                    {isDark ? <SunIcon className="w-5 h-5" /> : <MoonIcon className="w-5 h-5" />}
+                </button>
+
+                {/* User menu */}
+                {user && <UserMenu user={user} />}
+            </div>
+        </header>
+    );
+}
+
 /* --- Flash de sucesso/erro (back()->with('success'|'error', ...)) ------- */
 function FlashToast() {
     const { props } = usePage();
@@ -245,6 +366,25 @@ export default function AppLayout({ title, children }) {
             return false;
         }
     });
+    const [isDark, setIsDark] = useState(() => {
+        try {
+            return localStorage.getItem('theme-dark') === '1';
+        } catch {
+            return false;
+        }
+    });
+
+    // Aplicar classe 'dark' ao documentElement quando isDark mudar
+    useEffect(() => {
+        try {
+            if (isDark) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        } catch {}
+    }, [isDark]);
+
     const toggleCollapsed = () => {
         setCollapsed((v) => {
             try {
@@ -264,7 +404,7 @@ export default function AppLayout({ title, children }) {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50">
+        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 transition-colors">
             {title ? <Head title={title} /> : null}
 
             {/* Fixed sidebar (desktop) */}
@@ -306,70 +446,47 @@ export default function AppLayout({ title, children }) {
                 }
             >
                 {/* Top bar */}
-                <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-slate-200 bg-white px-4 sm:px-6">
-                    <button
-                        type="button"
-                        className="text-slate-600 lg:hidden"
-                        onClick={() => setMobileOpen((v) => !v)}
-                        aria-label="Abrir menu"
-                    >
-                        {mobileOpen ? <CloseIcon /> : <MenuIcon />}
-                    </button>
-                    {title ? (
-                        <h1 className="text-lg font-semibold text-slate-900">{title}</h1>
-                    ) : null}
+                <TopBar
+                    title={title}
+                    user={auth?.user}
+                    mobileOpen={mobileOpen}
+                    onMobileMenuToggle={() => setMobileOpen((v) => !v)}
+                    isDark={isDark}
+                    onToggleTheme={() => setIsDark((v) => {
+                        try {
+                            localStorage.setItem('theme-dark', v ? '0' : '1');
+                        } catch {}
+                        return !v;
+                    })}
+                >
+                    {userPlans.length > 1 ? (
+                        <select
+                            value={currentPlan?.id ?? ''}
+                            onChange={handlePlanChange}
+                            title="Trocar o plano ativo"
+                            className="rounded-md border-0 py-1 pl-2 pr-8 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200 focus:ring-2 focus:ring-brand-600"
+                        >
+                            {userPlans.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                    {p.name}
+                                </option>
+                            ))}
+                        </select>
+                    ) : currentPlan ? (
+                        <span className="text-xs text-slate-600">
+                            {currentPlan.name}
+                        </span>
+                    ) : (
+                        <Link
+                            href="/planos"
+                            className="text-xs font-medium text-brand-600 hover:text-brand-700"
+                        >
+                            Criar um plano
+                        </Link>
+                    )}
+                </TopBar>
 
-                    <div className="ml-auto flex items-center gap-3">
-                        {userPlans.length > 1 ? (
-                            <select
-                                value={currentPlan?.id ?? ''}
-                                onChange={handlePlanChange}
-                                title="Trocar o plano ativo"
-                                className="hidden max-w-xs rounded-md border-0 py-1.5 pl-3 pr-9 text-sm font-medium text-slate-700 ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-brand-600 sm:block"
-                            >
-                                {userPlans.map((p) => (
-                                    <option key={p.id} value={p.id}>
-                                        {p.name}
-                                    </option>
-                                ))}
-                            </select>
-                        ) : currentPlan ? (
-                            <span
-                                title={currentPlan.name}
-                                className="hidden max-w-xs truncate rounded-md bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 sm:inline"
-                            >
-                                {currentPlan.name}
-                            </span>
-                        ) : (
-                            <Link
-                                href="/planos"
-                                className="hidden rounded-md px-3 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-50 sm:inline"
-                            >
-                                Criar um plano
-                            </Link>
-                        )}
-
-                        {auth?.user && (
-                            <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
-                                <Link
-                                    href="/profile"
-                                    className="hidden text-sm font-medium text-slate-700 hover:text-brand-600 sm:block"
-                                >
-                                    {auth.user.name}
-                                </Link>
-                                <button
-                                    type="button"
-                                    onClick={() => router.post('/logout')}
-                                    className="rounded-md px-2 py-1 text-sm font-medium text-slate-500 transition hover:bg-red-50 hover:text-red-600"
-                                >
-                                    Sair
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                </header>
-
-                <main className="px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+                <main className="px-4 py-6 sm:px-6 lg:px-8 dark:bg-slate-950">{children}</main>
             </div>
 
             <FlashToast />

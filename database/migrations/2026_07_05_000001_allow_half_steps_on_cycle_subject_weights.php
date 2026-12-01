@@ -13,17 +13,29 @@ return new class extends Migration
      */
     public function up(): void
     {
-        DB::statement('ALTER TABLE cycle_subject ALTER COLUMN importance TYPE NUMERIC(3,1) USING importance::numeric(3,1)');
-        DB::statement('ALTER TABLE cycle_subject ALTER COLUMN importance SET DEFAULT 3.0');
-        DB::statement('ALTER TABLE cycle_subject ALTER COLUMN knowledge TYPE NUMERIC(3,1) USING knowledge::numeric(3,1)');
-        DB::statement('ALTER TABLE cycle_subject ALTER COLUMN knowledge SET DEFAULT 3.0');
+        $driver = DB::getDriverName();
+
+        if ($driver === 'pgsql') {
+            DB::statement('ALTER TABLE cycle_subject ALTER COLUMN importance TYPE NUMERIC(3,1) USING importance::numeric(3,1)');
+            DB::statement('ALTER TABLE cycle_subject ALTER COLUMN importance SET DEFAULT 3.0');
+            DB::statement('ALTER TABLE cycle_subject ALTER COLUMN knowledge TYPE NUMERIC(3,1) USING knowledge::numeric(3,1)');
+            DB::statement('ALTER TABLE cycle_subject ALTER COLUMN knowledge SET DEFAULT 3.0');
+        } elseif ($driver === 'sqlite') {
+            // SQLite doesn't support column type changes directly - columns are already flexible
+        }
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE cycle_subject ALTER COLUMN importance TYPE SMALLINT USING round(importance)::smallint');
-        DB::statement('ALTER TABLE cycle_subject ALTER COLUMN importance SET DEFAULT 3');
-        DB::statement('ALTER TABLE cycle_subject ALTER COLUMN knowledge TYPE SMALLINT USING round(knowledge)::smallint');
-        DB::statement('ALTER TABLE cycle_subject ALTER COLUMN knowledge SET DEFAULT 3');
+        $driver = DB::getDriverName();
+
+        if ($driver === 'pgsql') {
+            DB::statement('ALTER TABLE cycle_subject ALTER COLUMN importance TYPE SMALLINT USING round(importance)::smallint');
+            DB::statement('ALTER TABLE cycle_subject ALTER COLUMN importance SET DEFAULT 3');
+            DB::statement('ALTER TABLE cycle_subject ALTER COLUMN knowledge TYPE SMALLINT USING round(knowledge)::smallint');
+            DB::statement('ALTER TABLE cycle_subject ALTER COLUMN knowledge SET DEFAULT 3');
+        } elseif ($driver === 'sqlite') {
+            // SQLite doesn't support column type changes
+        }
     }
 };
