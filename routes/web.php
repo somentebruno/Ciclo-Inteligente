@@ -10,6 +10,7 @@ use App\Http\Controllers\PlanejamentoController;
 use App\Http\Controllers\PlannerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TaskController;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -18,6 +19,24 @@ Route::get('/', function () {
         'laravelVersion' => app()->version(),
     ]);
 })->name('welcome');
+
+// Setup endpoint for Vercel migrations
+Route::get('/setup-migrations', function () {
+    if (app()->environment() !== 'production') {
+        return response()->json(['error' => 'Only available in production'], 403);
+    }
+
+    if (!hash_equals(request('key', ''), hash('sha256', env('APP_KEY')))) {
+        return response()->json(['error' => 'Invalid key'], 403);
+    }
+
+    try {
+        Artisan::call('migrate', ['--force' => true]);
+        return response()->json(['message' => 'Migrations completed successfully']);
+    } catch (\Exception $e) {
+        return response()->json(['error' => $e->getMessage()], 500);
+    }
+});
 
 /*
 |--------------------------------------------------------------------------
