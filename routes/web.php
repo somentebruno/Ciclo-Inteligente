@@ -47,11 +47,9 @@ Route::get('/debug-planos', function () {
         }
         auth()->login($user);
 
-        // Fake request pra /planos como o Inertia faria
+        // Fake request pra /planos como primeiro acesso (sem Inertia headers)
         $subRequest = \Illuminate\Http\Request::create('/planos', 'GET', [], [], [], [
-            'HTTP_X_INERTIA' => 'true',
-            'HTTP_X_INERTIA_VERSION' => '',
-            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_ACCEPT' => 'text/html',
         ]);
         $subRequest->setUserResolver(fn () => $user);
         $subRequest->setLaravelSession(app('session.store'));
