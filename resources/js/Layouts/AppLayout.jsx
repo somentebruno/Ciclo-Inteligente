@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Head, Link, usePage, router } from '@inertiajs/react';
-import { QuestionMarkCircleIcon, BellIcon } from '@heroicons/react/24/outline';
+import { useTheme } from 'next-themes';
+import { QuestionMarkCircleIcon, BellIcon, SunIcon, MoonIcon } from '@heroicons/react/24/outline';
 
 /* --- Inline icons (heroicons-style) ------------------------------------- */
 const iconProps = {
@@ -215,13 +216,13 @@ function UserMenu({ user }) {
             <button
                 type="button"
                 onClick={() => setOpen((v) => !v)}
-                className="btn btn-ghost btn-sm gap-2"
+                className="btn btn-ghost gap-2 h-auto py-1 px-2"
                 aria-label={user.name}
             >
-                <span className="text-right hidden sm:block">
-                    <div className="text-xs font-medium leading-tight">{user.name}</div>
-                    <div className="text-xs opacity-60 leading-tight">@{user.email?.split('@')[0] || user.email}</div>
-                </span>
+                <div className="text-right hidden sm:block flex-1 min-w-0">
+                    <div className="text-sm font-medium leading-snug truncate">{user.name}</div>
+                    <div className="text-xs opacity-60 leading-snug truncate">@{user.email?.split('@')[0] || user.email}</div>
+                </div>
                 <div className="h-8 w-8 rounded-full bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center text-white font-semibold text-xs flex-shrink-0">
                     {user.name?.charAt(0).toUpperCase()}
                 </div>
@@ -254,7 +255,7 @@ function UserMenu({ user }) {
     );
 }
 
-function TopBar({ title, children, user, onMobileMenuToggle, mobileOpen }) {
+function TopBar({ title, children, user, onMobileMenuToggle, mobileOpen, theme, onThemeChange, isMounted }) {
 
     return (
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between px-4 sm:px-6 bg-base-100 border-b border-base-300">
@@ -303,6 +304,19 @@ function TopBar({ title, children, user, onMobileMenuToggle, mobileOpen }) {
                     <span className="absolute -top-1 -right-1 h-2 w-2 bg-error rounded-full"></span>
                 </button>
 
+                {/* Theme toggle */}
+                {isMounted && (
+                    <button
+                        type="button"
+                        onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
+                        className="btn btn-ghost btn-sm"
+                        title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
+                        aria-label={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
+                    >
+                        {theme === 'dark' ? <SunIcon className="w-5 h-5" /> : <MoonIcon className="w-5 h-5" />}
+                    </button>
+                )}
+
                 {/* User menu */}
                 {user && <UserMenu user={user} />}
             </div>
@@ -346,7 +360,10 @@ function FlashToast() {
 /* --- Main layout -------------------------------------------------------- */
 export default function AppLayout({ title, children }) {
     const { url, props } = usePage();
+    const { theme, setTheme } = useTheme();
+    const [mounted, setMounted] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
+
     // Sidebar recolhida (só desktop). A escolha fica salva no navegador.
     const [collapsed, setCollapsed] = useState(() => {
         try {
@@ -355,6 +372,10 @@ export default function AppLayout({ title, children }) {
             return false;
         }
     });
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
     const toggleCollapsed = () => {
         setCollapsed((v) => {
@@ -422,6 +443,9 @@ export default function AppLayout({ title, children }) {
                     user={auth?.user}
                     mobileOpen={mobileOpen}
                     onMobileMenuToggle={() => setMobileOpen((v) => !v)}
+                    theme={theme}
+                    onThemeChange={setTheme}
+                    isMounted={mounted}
                 >
                     {userPlans.length > 1 ? (
                         <select
