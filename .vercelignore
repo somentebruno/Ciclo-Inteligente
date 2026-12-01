@@ -1,0 +1,7 @@
+/vendor
+/node_modules
+/public/hot
+/storage/logs/*
+/docker
+docker-compose.yml
+/tests
