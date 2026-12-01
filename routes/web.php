@@ -22,20 +22,19 @@ Route::get('/', function () {
 
 // Setup endpoint for Vercel migrations
 Route::get('/setup-migrations', function () {
-    if (app()->environment() !== 'production') {
-        return response()->json(['error' => 'Only available in production'], 403);
-    }
-
-    // Simple token check
-    if (request('token') !== hash('sha256', 'ciclo-setup-migrations')) {
-        return response()->json(['error' => 'Invalid token'], 403);
-    }
-
     try {
-        $output = Artisan::call('migrate', ['--force' => true]);
-        return response()->json(['message' => 'Migrations completed', 'status' => $output]);
+        // Log DB connection info
+        $dbDriver = env('DB_CONNECTION');
+        $dbHost = env('DB_HOST');
+
+        Artisan::call('migrate', ['--force' => true]);
+        return response()->json(['message' => 'Migrations completed successfully']);
     } catch (\Exception $e) {
-        return response()->json(['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()], 500);
+        return response()->json([
+            'error' => $e->getMessage(),
+            'file' => $e->getFile(),
+            'line' => $e->getLine()
+        ], 500);
     }
 });
 
