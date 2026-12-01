@@ -26,8 +26,20 @@ Route::get('/setup-migrations', function () {
         return response()->json(['error' => 'Only available in production'], 403);
     }
 
-    if (!hash_equals(request('key', ''), hash('sha256', env('APP_KEY')))) {
-        return response()->json(['error' => 'Invalid key'], 403);
+    $appKey = env('APP_KEY');
+    // Remove base64: prefix if present
+    if (str_starts_with($appKey, 'base64:')) {
+        $appKey = substr($appKey, 7);
+    }
+
+    $expectedHash = hash('sha256', $appKey);
+    $providedKey = request('key', '');
+
+    if (!hash_equals($expectedHash, $providedKey)) {
+        return response()->json(['error' => 'Invalid key', 'debug' => [
+            'expected' => substr($expectedHash, 0, 10) . '...',
+            'provided' => substr($providedKey, 0, 10) . '...'
+        ]], 403);
     }
 
     try {
