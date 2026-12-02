@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\DesempenhoController;
 use App\Http\Controllers\DisciplinasController;
 use App\Http\Controllers\EditalVerticalizadoController;
@@ -82,6 +83,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/planos/{cycle}/arquivar', [PlanController::class, 'archive'])->name('planos.archive');
     Route::post('/planos/{cycle}/disciplinas', [PlanController::class, 'storeSubject'])->name('planos.disciplinas.store');
     Route::delete('/planos/{cycle}', [PlanController::class, 'destroy'])->name('planos.destroy');
+
+    Route::get('/announcements', [AnnouncementController::class, 'index'])->name('announcements');
 
     Route::get('/desempenho', [DesempenhoController::class, 'index'])->name('desempenho');
 

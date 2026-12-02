@@ -14,6 +14,7 @@ import {
     CalendarDaysIcon,
     AdjustmentsHorizontalIcon,
     BookOpenIcon,
+    BuildingLibraryIcon,
     ChartBarIcon,
     DocumentTextIcon,
     Bars3Icon,
@@ -65,6 +66,7 @@ function buildNavigation(currentPlan) {
             href: currentPlan ? `/planos/${currentPlan.id}` : '/planos',
             icon: BookOpenIcon,
         },
+        { name: 'Provas e Concursos', href: '/announcements', icon: BuildingLibraryIcon },
         { name: 'Desempenho', href: '/desempenho', icon: ChartBarIcon },
         { name: 'Edital Verticalizado', href: '/edital-verticalizado', icon: DocumentTextIcon },
     ];
