@@ -3,7 +3,11 @@
 namespace App\Http\Middleware;
 
 use App\Concerns\ResolvesCurrentUser;
+use App\Models\Announcement;
+use App\Models\StudyCycle;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -35,9 +39,7 @@ class HandleInertiaRequests extends Middleware
         // The plan the user is currently viewing (single source of truth) plus
         // all of their plans, so the top-bar selector can switch between them.
         $active = $this->activePlan($request);
-        $plans = $user
-            ? $user->studyCycles()->latest('id')->get(['id', 'name'])
-            : collect();
+        $plans = $user ? $this->plansFor($user) : collect();
 
         return [
             ...parent::share($request),
@@ -54,5 +56,30 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->get('error'),
             ],
         ];
+    }
+
+    /**
+     * The user's plans for the sidebar switcher, newest first, with the logo
+     * of the edital each one was created from.
+     *
+     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     */
+    private function plansFor(User $user): Collection
+    {
+        $plans = $user->studyCycles()
+            ->with('course:id,announcement_id')
+            ->latest('id')
+            ->get(['id', 'name', 'status', 'course_id', 'created_at']);
+
+        $images = Announcement::whereIn('id', $plans->pluck('course.announcement_id')->filter())
+            ->pluck('image', 'id');
+
+        return $plans->map(fn (StudyCycle $plan) => [
+            'id' => $plan->id,
+            'name' => $plan->name,
+            'created_at' => $plan->created_at->format('d/m/Y'),
+            'archived' => $plan->status === 'archived',
+            'image' => $images[$plan->course?->announcement_id] ?? null,
+        ]);
     }
 }
