@@ -4,6 +4,8 @@ import { Link, router } from '@inertiajs/react';
 import ModalShell from '@/Components/ModalShell';
 import DeleteConfirmModal from '@/Components/DeleteConfirmModal';
 import EditDisciplinaModal from '@/Components/EditDisciplinaModal';
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
+import { ArrowsUpDownIcon, BarsArrowDownIcon, BookOpenIcon, FunnelIcon } from '@heroicons/react/24/outline';
 
 const ChevronDownIcon = ({ className = 'h-4 w-4' }) => (
     <svg fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={className}>
@@ -244,39 +246,82 @@ function TopicNode({ topic, onManageLinks }) {
 }
 
 /* --- Pílula com os agregados da disciplina (só os valores) --------------- */
-function SubjectStatsPill({ stats }) {
+const percent = (done, total) => (total > 0 ? Math.round((done / total) * 100) : 0);
+
+const SORTS = [
+    { id: 'name', label: 'Nome', sort: (a, b) => a.name.localeCompare(b.name, 'pt-BR') },
+    { id: 'edital', label: 'Ordem do edital', sort: () => 0 },
+    { id: 'progress-desc', label: 'Maior progresso', sort: (a, b) => b.pct - a.pct },
+    { id: 'progress-asc', label: 'Menor progresso', sort: (a, b) => a.pct - b.pct },
+    { id: 'accuracy', label: 'Desempenho', sort: (a, b) => b.stats.desempenho - a.stats.desempenho },
+];
+
+const FILTERS = [
+    { id: 'all', label: 'Todas', keep: () => true },
+    { id: 'not-started', label: 'Não iniciadas', keep: (s) => s.topics_completed === 0 },
+    { id: 'in-progress', label: 'Em andamento', keep: (s) => s.topics_completed > 0 && s.pct < 100 },
+    { id: 'done', label: 'Concluídas', keep: (s) => s.topics_total > 0 && s.pct === 100 },
+];
+
+function OptionMenu({ label, icon: Icon, options, value, onChange }) {
+    const current = options.find((option) => option.id === value);
+
     return (
-        <span className="hidden shrink-0 items-center gap-1.5 rounded-full bg-slate-50 px-3 py-1 text-xs tabular-nums sm:flex">
-            <span className="text-emerald-600">{stats.acertos}</span>
-            <span className="text-slate-300">/</span>
-            <span className="text-red-500">{stats.erros}</span>
-            <span className="text-slate-300">/</span>
-            <span className="text-slate-600">{stats.total}</span>
-            <span className="mx-0.5 text-slate-300">·</span>
-            <span className="font-semibold text-slate-700">{stats.desempenho}%</span>
-        </span>
+        <div>
+            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+            <Menu>
+                <MenuButton className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus:outline-none">
+                    <Icon className="h-4 w-4 text-slate-500" />
+                    {current.label}
+                    <ChevronDownIcon className="h-3.5 w-3.5 text-slate-400" />
+                </MenuButton>
+                <MenuItems
+                    anchor="bottom start"
+                    className="z-30 min-w-44 rounded-lg border border-slate-200 bg-white py-1 shadow-lg [--anchor-gap:4px] focus:outline-none"
+                >
+                    {options.map((option) => (
+                        <MenuItem key={option.id}>
+                            <button
+                                type="button"
+                                onClick={() => onChange(option.id)}
+                                className={
+                                    'block w-full px-3 py-1.5 text-left text-sm data-[focus]:bg-slate-50 ' +
+                                    (option.id === value ? 'font-semibold text-brand-600' : 'text-slate-700')
+                                }
+                            >
+                                {option.label}
+                            </button>
+                        </MenuItem>
+                    ))}
+                </MenuItems>
+            </Menu>
+        </div>
     );
 }
 
 function SubjectSection({ subject, expanded, onToggle, onEdit, onManageLinks }) {
-    const pct = subject.topics_total > 0
-        ? Math.round((subject.topics_completed / subject.topics_total) * 100)
-        : 0;
-
     return (
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex items-center gap-2 px-5 py-4">
+            <div className="flex items-center gap-3 px-5 py-4">
                 <button type="button" onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: subject.color }} />
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">
-                        {subject.name}
+                    <span
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-700"
+                        style={{ backgroundColor: subject.color }}
+                    >
+                        <BookOpenIcon className="h-4 w-4" />
                     </span>
-                    <span className="shrink-0 text-xs font-medium tabular-nums text-slate-500">
-                        {subject.topics_completed}/{subject.topics_total} vistos
-                    </span>
+                    <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-slate-800">{subject.name}</span>
                 </button>
 
-                <SubjectStatsPill stats={subject.stats} />
+                <span className="hidden shrink-0 text-xs tabular-nums text-slate-500 md:inline">
+                    {subject.topics_completed}/{subject.topics_total}
+                </span>
+                <div className="hidden h-1.5 w-32 shrink-0 overflow-hidden rounded-full bg-slate-100 sm:block">
+                    <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${subject.pct}%` }} />
+                </div>
+                <span className="w-10 shrink-0 text-right text-xs font-semibold tabular-nums text-slate-700">
+                    {subject.pct}%
+                </span>
 
                 <button
                     type="button"
@@ -294,18 +339,15 @@ function SubjectSection({ subject, expanded, onToggle, onEdit, onManageLinks }) 
                     <PencilIcon />
                 </button>
 
-                <button type="button" onClick={onToggle} className="shrink-0 text-slate-400">
+                <button
+                    type="button"
+                    onClick={onToggle}
+                    aria-expanded={expanded}
+                    aria-label={expanded ? 'Recolher disciplina' : 'Expandir disciplina'}
+                    className="shrink-0 text-slate-400"
+                >
                     <ChevronDownIcon className={'h-4 w-4 transition-transform ' + (expanded ? 'rotate-180' : '')} />
                 </button>
-            </div>
-
-            <div className="px-5 pb-1">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div
-                        className="h-full rounded-full transition-all"
-                        style={{ width: `${pct}%`, backgroundColor: subject.color }}
-                    />
-                </div>
             </div>
 
             {expanded && (
@@ -326,9 +368,7 @@ function SubjectSection({ subject, expanded, onToggle, onEdit, onManageLinks }) 
                         {subject.topics.length === 0 ? (
                             <li className="px-2 py-2 text-xs text-slate-400">Sem tópicos cadastrados.</li>
                         ) : (
-                            subject.topics.map((t) => (
-                                <TopicNode key={t.id} topic={t} onManageLinks={onManageLinks} />
-                            ))
+                            subject.topics.map((t) => <TopicNode key={t.id} topic={t} onManageLinks={onManageLinks} />)
                         )}
                     </ul>
                 </div>
@@ -347,6 +387,8 @@ export default function EditalVerticalizado({
     const [editingSubject, setEditingSubject] = useState(null);
     const [removingSubject, setRemovingSubject] = useState(null);
     const [linksTopic, setLinksTopic] = useState(null);
+    const [sortId, setSortId] = useState('name');
+    const [filterId, setFilterId] = useState('all');
 
     const toggleSubject = (id) => {
         setExpandedIds((prev) => {
@@ -363,9 +405,7 @@ export default function EditalVerticalizado({
     if (!hasPlan) {
         return (
             <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm">
-                <p className="text-slate-500">
-                    Crie um plano de estudos para acompanhar seu avanço no edital.
-                </p>
+                <p className="text-slate-500">Crie um plano de estudos para acompanhar seu avanço no edital.</p>
                 <Link
                     href="/planos"
                     className="mt-3 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
@@ -376,36 +416,64 @@ export default function EditalVerticalizado({
         );
     }
 
-    const overallPct = totalTopics > 0 ? Math.round((completedTopics / totalTopics) * 100) : 0;
+    const overallPct = percent(completedTopics, totalTopics);
+    const visible = subjects
+        .map((s) => ({ ...s, pct: percent(s.topics_completed, s.topics_total) }))
+        .filter(FILTERS.find((f) => f.id === filterId).keep)
+        .sort(SORTS.find((s) => s.id === sortId).sort);
+    const allExpanded = visible.length > 0 && visible.every((s) => expandedIds.has(s.id));
 
     return (
-        <div className="space-y-6">
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div className="flex items-center justify-between text-sm">
-                    <span className="font-semibold text-slate-800">Avanço no edital</span>
-                    <span className="tabular-nums text-slate-500">
-                        {completedTopics} de {totalTopics} tópicos concluídos
-                    </span>
+        <div className="space-y-4">
+            <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Progresso no edital</p>
+                    <p className="mt-1 text-sm text-slate-600">
+                        <strong className="text-slate-800">{completedTopics}</strong> de{' '}
+                        <strong className="text-slate-800">{totalTopics}</strong> tópicos concluídos em{' '}
+                        {subjects.length} {subjects.length === 1 ? 'disciplina' : 'disciplinas'}
+                    </p>
                 </div>
-                <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div
-                        className="h-full rounded-full bg-emerald-500 transition-all"
-                        style={{ width: `${overallPct}%` }}
-                    />
+                <div className="w-full sm:w-60">
+                    <p className="text-right text-2xl font-semibold tabular-nums text-slate-800">{overallPct}%</p>
+                    <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${overallPct}%` }} />
+                    </div>
                 </div>
             </section>
 
+            <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className="flex flex-wrap items-end gap-3">
+                    <OptionMenu label="Ordenar por" icon={BarsArrowDownIcon} options={SORTS} value={sortId} onChange={setSortId} />
+                    <OptionMenu label="Mostrar" icon={FunnelIcon} options={FILTERS} value={filterId} onChange={setFilterId} />
+                </div>
+                <button
+                    type="button"
+                    onClick={() => setExpandedIds(allExpanded ? new Set() : new Set(visible.map((s) => s.id)))}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+                >
+                    <ArrowsUpDownIcon className="h-4 w-4 text-slate-500" />
+                    {allExpanded ? 'Recolher todas' : 'Expandir todas'}
+                </button>
+            </div>
+
             <section className="space-y-3">
-                {subjects.map((s) => (
-                    <SubjectSection
-                        key={s.id}
-                        subject={s}
-                        expanded={expandedIds.has(s.id)}
-                        onToggle={() => toggleSubject(s.id)}
-                        onEdit={setEditingSubject}
-                        onManageLinks={setLinksTopic}
-                    />
-                ))}
+                {visible.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+                        Nenhuma disciplina neste filtro.
+                    </p>
+                ) : (
+                    visible.map((s) => (
+                        <SubjectSection
+                            key={s.id}
+                            subject={s}
+                            expanded={expandedIds.has(s.id)}
+                            onToggle={() => toggleSubject(s.id)}
+                            onEdit={setEditingSubject}
+                            onManageLinks={setLinksTopic}
+                        />
+                    ))
+                )}
             </section>
 
             {editingSubject && (
@@ -431,4 +499,8 @@ export default function EditalVerticalizado({
     );
 }
 
-EditalVerticalizado.layout = (page) => <AppLayout title="Edital Verticalizado" subtitle="Tópicos do edital">{page}</AppLayout>;
+EditalVerticalizado.layout = (page) => (
+    <AppLayout title="Edital Verticalizado" subtitle="Acompanhe seu progresso no edital">
+        {page}
+    </AppLayout>
+);
