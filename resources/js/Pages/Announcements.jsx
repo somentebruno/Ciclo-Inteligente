@@ -69,13 +69,14 @@ function AnnouncementCard({ item }) {
                             </li>
                         ))}
                     </ul>
-                    {!showAll && item.positions.length > VISIBLE_POSITIONS && (
+                    {item.positions.length > VISIBLE_POSITIONS && (
                         <button
                             type="button"
-                            onClick={() => setShowAll(true)}
+                            onClick={() => setShowAll((v) => !v)}
+                            aria-expanded={showAll}
                             className="px-4 py-3 text-xs font-semibold text-brand-600 hover:underline"
                         >
-                            Ver todos os cargos ({item.positionsTotal})
+                            {showAll ? 'Ver menos cargos' : `Ver todos os cargos (${item.positionsTotal})`}
                         </button>
                     )}
                     {item.url && item.positionsTotal > item.positions.length && (showAll || item.positions.length <= VISIBLE_POSITIONS) && (
