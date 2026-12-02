@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from '@inertiajs/react';
+import CreatePlanModal, { titleCase } from '@/Components/CreatePlanModal';
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import {
     ArrowRightIcon,
@@ -71,6 +71,7 @@ function SubjectList({ courseId }) {
  */
 export default function AnnouncementDrawer({ selection, onClose }) {
     const [showSubjects, setShowSubjects] = useState(false);
+    const [creating, setCreating] = useState(false);
     const [last, setLast] = useState(selection);
 
     // Keep the last selection on screen while the panel slides out.
@@ -78,6 +79,7 @@ export default function AnnouncementDrawer({ selection, onClose }) {
         if (selection) {
             setLast(selection);
             setShowSubjects(false);
+            setCreating(false);
         }
     }, [selection]);
 
@@ -134,7 +136,7 @@ export default function AnnouncementDrawer({ selection, onClose }) {
                                                 {content.examBoard}
                                             </span>
                                         )}
-                                        <p className="mt-1 font-semibold text-slate-900 dark:text-white">{position}</p>
+                                        <p className="mt-1 font-semibold text-slate-900 dark:text-white">{titleCase(position)}</p>
                                         <p className="text-sm text-slate-500 dark:text-slate-400">{item.title}</p>
                                     </div>
                                 </div>
@@ -167,20 +169,15 @@ export default function AnnouncementDrawer({ selection, onClose }) {
                                     <InformationCircleIcon className="h-4 w-4 shrink-0" />
                                     Você poderá personalizar este plano se quiser, adicionando novas disciplinas e tópicos.
                                 </p>
-                                {content ? (
-                                    <Link
-                                        href={`/onboarding?course=${content.courseId}`}
-                                        className={button + ' bg-brand-600 text-white hover:bg-brand-700'}
-                                    >
-                                        Criar plano com este edital
-                                        <ArrowRightIcon className="h-4 w-4" />
-                                    </Link>
-                                ) : (
-                                    <button type="button" disabled className={button + ' bg-brand-600 text-white'}>
-                                        Criar plano com este edital
-                                        <ArrowRightIcon className="h-4 w-4" />
-                                    </button>
-                                )}
+                                <button
+                                    type="button"
+                                    disabled={!content}
+                                    onClick={() => setCreating(true)}
+                                    className={button + ' bg-brand-600 text-white hover:bg-brand-700'}
+                                >
+                                    Criar plano com este edital
+                                    <ArrowRightIcon className="h-4 w-4" />
+                                </button>
                                 <button
                                     type="button"
                                     disabled={!content}
@@ -193,6 +190,15 @@ export default function AnnouncementDrawer({ selection, onClose }) {
                                     {showSubjects ? 'Ocultar disciplinas' : 'Ver disciplinas'}
                                 </button>
                             </div>
+                            {content && creating && (
+                                <CreatePlanModal
+                                    open
+                                    onClose={() => setCreating(false)}
+                                    item={item}
+                                    position={position}
+                                    content={content}
+                                />
+                            )}
                         </>
                     )}
                 </DialogPanel>

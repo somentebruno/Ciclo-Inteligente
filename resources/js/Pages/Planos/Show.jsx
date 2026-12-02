@@ -1,7 +1,20 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
-import DisciplinaCard from '@/Components/DisciplinaCard';
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
+import {
+    BookOpenIcon,
+    BuildingLibraryIcon,
+    CalendarIcon,
+    CheckCircleIcon,
+    ChevronDownIcon,
+    ChevronRightIcon,
+    ChevronUpIcon,
+    EllipsisVerticalIcon,
+    ListBulletIcon,
+    MagnifyingGlassIcon,
+    PlusIcon,
+} from '@heroicons/react/24/outline';
 import ModalShell from '@/Components/ModalShell';
 import DeleteConfirmModal from '@/Components/DeleteConfirmModal';
 import EditDisciplinaModal from '@/Components/EditDisciplinaModal';
@@ -12,25 +25,9 @@ const SUBJECT_COLORS = [
     '#c7d2fe', '#ddd6fe', '#e9d5ff', '#f5d0fe', '#fbcfe8',
 ];
 
-const ChevronLeftIcon = () => (
-    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-    </svg>
-);
-
 const CloseXIcon = () => (
     <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-    </svg>
-);
-
-const ArchiveIcon = () => (
-    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-        <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M5 8h14M5 8a2 2 0 01-2-2V4a2 2 0 012-2h14a2 2 0 012 2v2a2 2 0 01-2 2M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
-        />
     </svg>
 );
 
@@ -51,17 +48,6 @@ const TrashIcon = () => (
             strokeLinejoin="round"
             d="M14.74 9l-.346 9m-4.788 0L9.26 9M19.228 5.79c.342.052.682.107 1.022.166m-1.022-.166L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12.56.397c.34-.059.68-.114 1.022-.166m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"
         />
-    </svg>
-);
-
-const EyeIcon = () => (
-    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-        <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"
-        />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
     </svg>
 );
 
@@ -199,143 +185,174 @@ function NovaDisciplinaModal({ planId, onClose }) {
     );
 }
 
-/* --- Card de disciplina com slide-in de ações no hover ------------------- */
-function InteractiveDisciplinaCard({ subject, onEdit, onRemove }) {
+/* --- Linha da tabela de disciplinas -------------------------------------- */
+function ProgressBar({ value }) {
     return (
-        <div className="group relative overflow-hidden rounded-xl">
-            <DisciplinaCard subject={subject} />
-
-            <div
-                className={
-                    'absolute inset-0 flex translate-y-full items-center justify-center gap-2 rounded-xl bg-white/95 ' +
-                    'opacity-0 shadow-sm transition-all duration-200 ease-out ' +
-                    'group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100'
-                }
-            >
-                <Link
-                    href={`/disciplinas/${subject.id}`}
-                    className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-brand-400 hover:text-brand-700"
-                >
-                    <EyeIcon />
-                    Visualizar
-                </Link>
-                <button
-                    type="button"
-                    onClick={() => onEdit(subject)}
-                    className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-brand-400 hover:text-brand-700"
-                >
-                    <PencilIcon />
-                    Editar
-                </button>
-                <button
-                    type="button"
-                    onClick={() => onRemove(subject)}
-                    className="flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50"
-                >
-                    <TrashIcon />
-                    Remover
-                </button>
+        <div className="flex items-center gap-3">
+            <div className="h-1.5 w-28 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div className="h-full rounded-full bg-brand-600" style={{ width: `${value}%` }} />
             </div>
+            <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{value}%</span>
         </div>
     );
 }
 
-/* --- Card principal: título + editais/cargo/disciplinas/tópicos/obs ----- */
-function PlanInfoBadge({ label, value }) {
-    return (
-        <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 px-2 py-1 text-xs">
-            <span className="text-slate-400">{label}:</span>
-            <span className="font-semibold text-slate-700">{value}</span>
-        </span>
-    );
-}
+const dash = <span className="text-slate-400">—</span>;
 
-function PlanInfoCard({ plan, onArchive, onEdit, onDelete, onNewSubject }) {
+function SubjectRow({ subject, onEdit, onRemove }) {
     return (
-        <div className="flex h-full flex-col justify-center rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2">
-                    <p className="truncate text-base font-semibold text-slate-900">{plan.name}</p>
-                    {plan.is_archived && (
-                        <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">
-                            Arquivado
-                        </span>
-                    )}
-                </div>
-
-                <div className="flex shrink-0 items-center gap-0.5 text-slate-400">
-                    <button
-                        type="button"
-                        onClick={onArchive}
-                        title={plan.is_archived ? 'Desarquivar' : 'Arquivar'}
-                        className="rounded-lg p-1 transition hover:bg-slate-100 hover:text-slate-600"
+        <tr className="group border-t border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
+            <td className="px-4 py-3">
+                <Link href={`/disciplinas/${subject.id}`} className="flex items-center gap-3">
+                    <span
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-700"
+                        style={{ backgroundColor: subject.color }}
                     >
-                        <ArchiveIcon />
-                    </button>
+                        <BookOpenIcon className="h-4 w-4" />
+                    </span>
+                    <span className="font-medium text-slate-800 dark:text-slate-100">{subject.name}</span>
+                </Link>
+            </td>
+            <td className="px-4 py-3">
+                <ProgressBar value={subject.progress} />
+            </td>
+            <td className="px-4 py-3 text-center text-sm text-slate-700 dark:text-slate-200">{subject.study_time ?? dash}</td>
+            <td className="px-4 py-3 text-center text-sm text-slate-700 dark:text-slate-200">
+                {subject.questions_resolved || dash}
+            </td>
+            <td className="px-4 py-3 text-center text-sm text-slate-700 dark:text-slate-200">
+                {subject.accuracy === null ? dash : `${subject.accuracy}%`}
+            </td>
+            <td className="px-4 py-3">
+                <div className="flex items-center justify-end gap-1 text-slate-400">
                     <button
                         type="button"
-                        onClick={onEdit}
-                        title="Editar"
-                        className="rounded-lg p-1 transition hover:bg-slate-100 hover:text-slate-600"
+                        onClick={() => onEdit(subject)}
+                        title="Editar disciplina"
+                        className="rounded-lg p-1 opacity-0 transition hover:bg-slate-100 hover:text-slate-600 focus:opacity-100 group-hover:opacity-100"
                     >
                         <PencilIcon />
                     </button>
                     <button
                         type="button"
-                        onClick={onDelete}
-                        title="Excluir"
-                        className="rounded-lg p-1 transition hover:bg-red-50 hover:text-red-600"
+                        onClick={() => onRemove(subject)}
+                        title="Remover disciplina"
+                        className="rounded-lg p-1 opacity-0 transition hover:bg-red-50 hover:text-red-600 focus:opacity-100 group-hover:opacity-100"
                     >
                         <TrashIcon />
                     </button>
+                    <Link href={`/disciplinas/${subject.id}`} aria-label={`Abrir ${subject.name}`} className="p-1">
+                        <ChevronRightIcon className="h-5 w-5" />
+                    </Link>
                 </div>
-            </div>
+            </td>
+        </tr>
+    );
+}
 
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <PlanInfoBadge label="Editais" value={plan.edital} />
-                <PlanInfoBadge label="Cargos" value={plan.cargo_name ?? '—'} />
-                <PlanInfoBadge label="Disciplinas" value={plan.subjects_count} />
-                <PlanInfoBadge label="Tópicos" value={plan.topics_count} />
-            </div>
-
-            {plan.observacoes && (
-                <p className="mt-1.5 truncate text-xs text-slate-500" title={plan.observacoes}>
-                    <span className="text-slate-400">Observações: </span>
-                    {plan.observacoes}
-                </p>
-            )}
-
-            <button
-                type="button"
-                onClick={onNewSubject}
-                className="mt-2.5 self-start rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700"
-            >
-                + Nova Disciplina
-            </button>
+/* --- Cabeçalho do plano: logo, edital, cargo e resumo -------------------- */
+function HeaderStat({ label, children }) {
+    return (
+        <div className="px-4 text-center">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p>
+            <div className="mt-1 text-sm font-semibold text-slate-800 dark:text-slate-100">{children}</div>
         </div>
     );
 }
 
-/* --- Card de resumo: horas de estudo / questões / desempenho ------------ */
-function StatsCard({ stats }) {
+function PlanMenu({ plan, onEdit, onArchive, onDelete }) {
+    const item = 'block w-full px-4 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800';
+
     return (
-        <div className="flex h-full flex-col justify-center rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
-            <div className="text-center">
-                <p className="text-xl font-bold leading-tight text-slate-900">{stats.study_time}</p>
-                <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                    Horas de Estudo
-                </p>
+        <Menu as="div" className="relative">
+            <MenuButton
+                aria-label="Ações do plano"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+                <EllipsisVerticalIcon className="h-5 w-5" />
+            </MenuButton>
+            <MenuItems
+                anchor="bottom end"
+                className="z-30 w-44 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+            >
+                <MenuItem>
+                    <button type="button" onClick={onEdit} className={item + ' text-slate-700 dark:text-slate-200'}>
+                        Editar plano
+                    </button>
+                </MenuItem>
+                <MenuItem>
+                    <button type="button" onClick={onArchive} className={item + ' text-slate-700 dark:text-slate-200'}>
+                        {plan.is_archived ? 'Desarquivar' : 'Arquivar'}
+                    </button>
+                </MenuItem>
+                <MenuItem>
+                    <button type="button" onClick={onDelete} className={item + ' text-red-600'}>
+                        Excluir plano
+                    </button>
+                </MenuItem>
+            </MenuItems>
+        </Menu>
+    );
+}
+
+function PlanHeader({ plan, stats, onEdit, onArchive, onDelete }) {
+    return (
+        <div className="relative flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 lg:flex-row lg:items-center">
+            <div className="flex min-w-0 flex-1 items-center gap-4 pr-8 lg:pr-0">
+                {plan.image ? (
+                    <img
+                        src={plan.image}
+                        alt=""
+                        className="h-16 w-16 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-1"
+                    />
+                ) : (
+                    <BuildingLibraryIcon className="h-16 w-16 shrink-0 rounded-lg border border-slate-200 p-3 text-slate-400 dark:border-slate-700" />
+                )}
+                <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-lg font-semibold text-slate-900 dark:text-white">
+                            {plan.orgao ?? plan.edital}
+                        </p>
+                        {plan.is_archived ? (
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold uppercase text-slate-500">
+                                Arquivado
+                            </span>
+                        ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold uppercase text-emerald-700">
+                                <CheckCircleIcon className="h-3.5 w-3.5" />
+                                Ativo
+                            </span>
+                        )}
+                    </div>
+                    {plan.cargo_name && <p className="text-sm text-slate-600 dark:text-slate-300">{plan.cargo_name}</p>}
+                    <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="inline-flex items-center gap-1">
+                            <CalendarIcon className="h-3.5 w-3.5" />
+                            Criado em {plan.created_at}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                            <BookOpenIcon className="h-3.5 w-3.5" />
+                            {plan.subjects_count} disciplinas
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                            <ListBulletIcon className="h-3.5 w-3.5" />
+                            {plan.topics_count} tópicos
+                        </span>
+                    </p>
+                </div>
             </div>
 
-            <div className="mt-2 grid grid-cols-2 divide-x divide-slate-200 border-t border-slate-100 pt-2 text-center">
-                <div>
-                    <p className="text-lg font-bold leading-tight text-slate-900">{stats.questions_total}</p>
-                    <p className="text-[11px] text-slate-500">questões</p>
-                </div>
-                <div>
-                    <p className="text-lg font-bold leading-tight text-slate-900">{stats.accuracy}%</p>
-                    <p className="text-[11px] text-slate-500">Desempenho</p>
-                </div>
+            <div className="flex items-center divide-x divide-slate-200 dark:divide-slate-700 lg:border-l lg:border-slate-200 lg:pl-2 dark:lg:border-slate-700">
+                <HeaderStat label="Avanço no edital">
+                    <ProgressBar value={plan.progress} />
+                </HeaderStat>
+                <HeaderStat label="Horas de estudo">{stats.study_time === '0h00min' ? dash : stats.study_time}</HeaderStat>
+                <HeaderStat label="Questões">{stats.questions_total || dash}</HeaderStat>
+                <HeaderStat label="Desempenho">{stats.questions_total ? `${stats.accuracy}%` : dash}</HeaderStat>
+            </div>
+
+            <div className="absolute right-3 top-3 lg:static">
+                <PlanMenu plan={plan} onEdit={onEdit} onArchive={onArchive} onDelete={onDelete} />
             </div>
         </div>
     );
@@ -347,52 +364,89 @@ export default function PlanoShow({ plan, stats, subjects = [] }) {
     const [deleting, setDeleting] = useState(false);
     const [editingSubject, setEditingSubject] = useState(null);
     const [removingSubject, setRemovingSubject] = useState(null);
+    const [search, setSearch] = useState('');
+    const [ascending, setAscending] = useState(true);
 
     const toggleArchive = () =>
         router.post(`/planos/${plan.id}/arquivar`, {}, { preserveScroll: true });
 
-    return (
-        <div className="mx-auto max-w-6xl space-y-6">
-            <Link
-                href="/planos"
-                className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 transition hover:text-brand-600"
-            >
-                <ChevronLeftIcon />
-                Planos
-            </Link>
+    const term = search.trim().toLocaleLowerCase('pt-BR');
+    const visibleSubjects = subjects
+        .filter((s) => s.name.toLocaleLowerCase('pt-BR').includes(term))
+        .sort((a, b) => (ascending ? 1 : -1) * a.name.localeCompare(b.name, 'pt-BR'));
+    const SortIcon = ascending ? ChevronUpIcon : ChevronDownIcon;
+    const th = 'px-4 py-3 text-xs font-medium uppercase tracking-wide text-slate-500';
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-10">
-                <div className="lg:col-span-7">
-                    <PlanInfoCard
-                        plan={plan}
-                        onArchive={toggleArchive}
-                        onEdit={() => setEditing(true)}
-                        onDelete={() => setDeleting(true)}
-                        onNewSubject={() => setCreatingSubject(true)}
+    return (
+        <div className="mx-auto max-w-6xl space-y-4">
+            <PlanHeader
+                plan={plan}
+                stats={stats}
+                onEdit={() => setEditing(true)}
+                onArchive={toggleArchive}
+                onDelete={() => setDeleting(true)}
+            />
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="relative w-full sm:max-w-xs">
+                    <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                        type="search"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Buscar disciplina"
+                        aria-label="Buscar disciplina"
+                        className="w-full rounded-lg border-slate-200 pl-9 text-sm focus:border-brand-600 focus:ring-brand-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     />
                 </div>
-                <div className="lg:col-span-3">
-                    <StatsCard stats={stats} />
-                </div>
+                <button
+                    type="button"
+                    onClick={() => setCreatingSubject(true)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+                >
+                    <PlusIcon className="h-4 w-4" />
+                    Nova Disciplina
+                </button>
             </div>
 
-            <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Disciplinas</p>
-                {subjects.length === 0 ? (
-                    <p className="mt-3 text-center text-sm text-slate-400">
-                        Nenhuma disciplina cadastrada neste plano.
-                    </p>
-                ) : (
-                    <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {subjects.map((subject) => (
-                            <InteractiveDisciplinaCard
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                <table className="w-full min-w-[720px]">
+                    <thead className="bg-slate-50 text-left dark:bg-slate-800/50">
+                        <tr>
+                            <th className={th}>
+                                <button
+                                    type="button"
+                                    onClick={() => setAscending((v) => !v)}
+                                    className="inline-flex items-center gap-1 uppercase text-brand-600"
+                                >
+                                    Disciplina
+                                    <SortIcon className="h-3.5 w-3.5" />
+                                </button>
+                            </th>
+                            <th className={th}>Avanço no edital</th>
+                            <th className={th + ' text-center'}>Horas de estudo</th>
+                            <th className={th + ' text-center'}>Questões</th>
+                            <th className={th + ' text-center'}>Desempenho</th>
+                            <th className={th}>
+                                <span className="sr-only">Ações</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {visibleSubjects.map((subject) => (
+                            <SubjectRow
                                 key={subject.id}
                                 subject={subject}
                                 onEdit={setEditingSubject}
                                 onRemove={setRemovingSubject}
                             />
                         ))}
-                    </div>
+                    </tbody>
+                </table>
+                {visibleSubjects.length === 0 && (
+                    <p className="p-8 text-center text-sm text-slate-400">
+                        {subjects.length === 0 ? 'Nenhuma disciplina cadastrada neste plano.' : 'Nenhuma disciplina encontrada.'}
+                    </p>
                 )}
             </div>
 
@@ -430,4 +484,8 @@ export default function PlanoShow({ plan, stats, subjects = [] }) {
     );
 }
 
-PlanoShow.layout = (page) => <AppLayout title={page.props.plan?.name ?? 'Plano'} subtitle="Detalhes do plano">{page}</AppLayout>;
+PlanoShow.layout = (page) => (
+    <AppLayout title={page.props.plan?.name ?? 'Plano'} subtitle="Acompanhe as disciplinas e o progresso deste plano">
+        {page}
+    </AppLayout>
+);
