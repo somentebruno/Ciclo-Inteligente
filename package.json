@@ -3,8 +3,7 @@
     "type": "module",
     "scripts": {
         "dev": "vite",
-        "build": "vite build",
-        "verify": "node verify-ui.js"
+        "build": "vite build"
     },
     "devDependencies": {
         "@headlessui/react": "^2.0.0",
