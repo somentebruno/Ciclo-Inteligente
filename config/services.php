@@ -23,4 +23,9 @@ return [
         ],
     ],
 
+
+    'pci' => [
+        'url' => env('PCI_MCP_URL', 'https://mcp.pciconcursos.com.br/mcp'),
+    ],
+
 ];
