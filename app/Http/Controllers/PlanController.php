@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Concerns\ResolvesCurrentUser;
+use App\Models\Announcement;
 use App\Models\Course;
 use App\Models\StudyCycle;
 use App\Models\StudySession;
@@ -11,6 +12,7 @@ use App\Models\Topic;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -101,6 +103,40 @@ class PlanController extends Controller
     }
 
     /**
+     * Create a plan straight from a catalog course ("Provas e Concursos").
+     * Only the name is asked for; the study cycle itself is set up later in
+     * Planejamento.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $user = $this->currentUser($request);
+
+        $request->merge(['name' => trim((string) $request->input('name'))]);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'course_id' => [
+                'required',
+                'integer',
+                Rule::exists('courses', 'id')->whereNull('user_id'),
+                Rule::unique('study_cycles', 'course_id')->where('user_id', $user->id),
+            ],
+        ], [
+            'course_id.unique' => 'Você já tem um plano para este cargo.',
+        ]);
+
+        $cycle = StudyCycle::create([
+            'user_id' => $user->id,
+            'course_id' => $data['course_id'],
+            'name' => $data['name'],
+            'status' => 'active',
+        ]);
+
+        $request->session()->put('active_cycle_id', $cycle->id);
+
+        return redirect()->route('planos.show', $cycle)->with('success', 'Plano criado.');
+    }
+
+    /**
      * Plan detail: the plan's own card (edital/cargo/disciplinas/tópicos/
      * observações), the study-time/questions/desempenho summary, and a card
      * per subject with topics-studied/total and questions resolved — same
@@ -140,13 +176,18 @@ class PlanController extends Controller
             ->selectRaw('subject_id, COUNT(*) as total')
             ->pluck('total', 'subject_id');
 
-        $questionsBySubject = StudySession::query()
+        $sessionsBySubject = StudySession::query()
             ->where('study_sessions.study_cycle_id', $cycle->id)
             ->leftJoin('topics', 'study_sessions.topic_id', '=', 'topics.id')
             ->leftJoin('study_cycle_items', 'study_sessions.study_cycle_item_id', '=', 'study_cycle_items.id')
             ->groupByRaw('COALESCE(topics.subject_id, study_cycle_items.subject_id)')
-            ->selectRaw('COALESCE(topics.subject_id, study_cycle_items.subject_id) as subject_id, SUM(study_sessions.questions_total) as total')
-            ->pluck('total', 'subject_id');
+            ->selectRaw('COALESCE(topics.subject_id, study_cycle_items.subject_id) as subject_id')
+            ->selectRaw('COALESCE(SUM(study_sessions.questions_total), 0) as questions')
+            ->selectRaw('COALESCE(SUM(study_sessions.questions_correct), 0) as correct')
+            ->selectRaw('COALESCE(SUM(study_sessions.duration_minutes), 0) as minutes')
+            ->get()
+            ->keyBy('subject_id');
+        $questionsBySubject = $sessionsBySubject->map(fn ($row) => $row->questions);
 
         // Top-level topics only — the "Editar" popup's flat topics list.
         $topicsBySubject = Topic::query()
@@ -163,6 +204,13 @@ class PlanController extends Controller
             'topics_studied' => (int) ($topicsStudiedBySubject[$s->id] ?? 0),
             'topics_total' => (int) ($topicsTotalBySubject[$s->id] ?? 0),
             'questions_resolved' => (int) ($questionsBySubject[$s->id] ?? 0),
+            'progress' => $this->percent($topicsStudiedBySubject[$s->id] ?? 0, $topicsTotalBySubject[$s->id] ?? 0),
+            'study_time' => isset($sessionsBySubject[$s->id]) && $sessionsBySubject[$s->id]->minutes > 0
+                ? $this->formatHoursMinutes((int) $sessionsBySubject[$s->id]->minutes)
+                : null,
+            'accuracy' => isset($sessionsBySubject[$s->id]) && $sessionsBySubject[$s->id]->questions > 0
+                ? $this->percent($sessionsBySubject[$s->id]->correct, $sessionsBySubject[$s->id]->questions)
+                : null,
             'topics' => ($topicsBySubject[$s->id] ?? collect())
                 ->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])
                 ->values(),
@@ -173,6 +221,10 @@ class PlanController extends Controller
             ->selectRaw('COALESCE(SUM(duration_minutes), 0) as minutes, COALESCE(SUM(questions_total), 0) as qt, COALESCE(SUM(questions_correct), 0) as qc')
             ->first();
         $accuracy = $totals->qt > 0 ? (int) round($totals->qc / $totals->qt * 100) : 0;
+
+        $announcement = $course->announcement_id
+            ? Announcement::find($course->announcement_id, ['id', 'title', 'image'])
+            : null;
 
         return Inertia::render('Planos/Show', [
             'plan' => [
@@ -185,6 +237,11 @@ class PlanController extends Controller
                 'subjects_count' => $course->subjects_count,
                 'topics_count' => $course->topics_count,
                 'created_at' => $cycle->created_at->format('d/m/Y'),
+                // The edital's own title and logo when the course is linked to one.
+                'orgao' => $announcement?->title ?? $course->orgao,
+                'exam_board' => $course->exam_board,
+                'image' => $announcement?->image,
+                'progress' => $this->percent($topicsStudiedBySubject->sum(), $topicsTotalBySubject->sum()),
             ],
             'stats' => [
                 'study_time' => $this->formatHoursMinutes((int) $totals->minutes),
@@ -268,6 +325,11 @@ class PlanController extends Controller
         }
 
         return self::CATALOG_TITLES[$course->orgao] ?? $course->orgao ?? $course->name;
+    }
+
+    private function percent(int|float|string $part, int|float|string $total): int
+    {
+        return $total > 0 ? (int) round($part / $total * 100) : 0;
     }
 
     private function formatHoursMinutes(int $minutes): string

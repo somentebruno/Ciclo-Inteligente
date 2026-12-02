@@ -76,6 +76,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/planejamento/itens/{item}', [PlanejamentoController::class, 'destroyItem'])->name('planejamento.itens.destroy');
 
     Route::get('/planos', [PlanController::class, 'index'])->name('planos');
+    Route::post('/planos', [PlanController::class, 'store'])->name('planos.store');
     Route::get('/planos/novo', [PlanController::class, 'create'])->name('planos.create');
     Route::get('/planos/{cycle}', [PlanController::class, 'show'])->name('planos.show');
     Route::patch('/planos/{cycle}', [PlanController::class, 'update'])->name('planos.update');
