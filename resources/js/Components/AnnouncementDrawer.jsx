@@ -157,7 +157,7 @@ export default function AnnouncementDrawer({ selection, onClose }) {
                                     </div>
                                 ) : (
                                     <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                        Conteúdo programático ainda não disponível para este cargo.
+                                        Conteúdo programático ainda não disponível para este cargo. Você pode anexar o PDF do edital ao criar o plano.
                                     </p>
                                 )}
 
@@ -171,11 +171,10 @@ export default function AnnouncementDrawer({ selection, onClose }) {
                                 </p>
                                 <button
                                     type="button"
-                                    disabled={!content}
                                     onClick={() => setCreating(true)}
                                     className={button + ' bg-brand-600 text-white hover:bg-brand-700'}
                                 >
-                                    Criar plano com este edital
+                                    {content ? 'Criar plano com este edital' : 'Anexar PDF e criar plano'}
                                     <ArrowRightIcon className="h-4 w-4" />
                                 </button>
                                 <button
@@ -190,7 +189,7 @@ export default function AnnouncementDrawer({ selection, onClose }) {
                                     {showSubjects ? 'Ocultar disciplinas' : 'Ver disciplinas'}
                                 </button>
                             </div>
-                            {content && creating && (
+                            {creating && (
                                 <CreatePlanModal
                                     open
                                     onClose={() => setCreating(false)}

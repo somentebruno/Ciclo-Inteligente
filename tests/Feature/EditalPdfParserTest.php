@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Announcement;
 use App\Models\Course;
+use App\Models\StudyCycle;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\EditalPdfParserService;
@@ -151,5 +152,47 @@ TEXT;
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['pdf']);
+    }
+
+    public function test_store_from_announcement_creates_course_subjects_topics_and_plan(): void
+    {
+        $user = User::factory()->create();
+        $announcement = Announcement::create([
+            'id' => 999002,
+            'title' => 'Ministério da Saúde',
+            'uf' => 'DF',
+            'positions' => ['ANALISTA DE DADOS'],
+            'positions_total' => 1,
+            'search_text' => 'ministerio da saude',
+        ]);
+
+        $response = $this->actingAs($user)
+            ->post('/planos/edital', [
+                'name' => 'Plano Analista de Dados',
+                'announcement_id' => $announcement->id,
+                'orgao' => 'Ministério da Saúde',
+                'cargo' => 'ANALISTA DE DADOS',
+                'subjects' => [
+                    [
+                        'name' => 'Língua Portuguesa',
+                        'weight' => 2,
+                        'topics' => ['Interpretação de textos', 'Crase'],
+                    ],
+                    [
+                        'name' => 'Banco de Dados',
+                        'weight' => 5,
+                        'topics' => ['SQL'],
+                    ],
+                ],
+            ]);
+
+        $cycle = StudyCycle::where('user_id', $user->id)->firstOrFail();
+        $response->assertRedirect(route('planos.show', $cycle));
+
+        $course = $cycle->course;
+        $this->assertSame($announcement->id, $course->announcement_id);
+        $this->assertSame('Ministério da Saúde', $course->orgao);
+        $this->assertSame(2, $course->subjects()->count());
+        $this->assertSame(3, $course->topics()->count());
     }
 }
