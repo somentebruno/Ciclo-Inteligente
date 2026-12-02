@@ -56,19 +56,19 @@ function buildNavigation(currentPlan) {
     return [
         { name: 'Home', href: '/home', icon: HomeIcon },
         { name: 'Planos', href: '/planos', icon: Squares2X2Icon },
-        { name: 'Metas do dia', href: '/metas-do-dia', icon: FlagIcon },
-        { name: 'Tarefas', href: '/tarefas', icon: ClipboardDocumentCheckIcon },
-        { name: 'Revisões', href: '/revisoes', icon: ArrowPathIcon },
-        { name: 'Meu plano semanal', href: '/plano-semanal', icon: CalendarDaysIcon },
-        { name: 'Planejamento', href: '/planejamento', icon: AdjustmentsHorizontalIcon },
         {
             name: 'Disciplinas',
             href: currentPlan ? `/planos/${currentPlan.id}` : '/planos',
             icon: BookOpenIcon,
         },
         { name: 'Provas e Concursos', href: '/announcements', icon: BuildingLibraryIcon },
-        { name: 'Desempenho', href: '/desempenho', icon: ChartBarIcon },
         { name: 'Edital Verticalizado', href: '/edital-verticalizado', icon: DocumentTextIcon },
+        { name: 'Planejamento', href: '/planejamento', icon: AdjustmentsHorizontalIcon },
+        { name: 'Metas do dia', href: '/metas-do-dia', icon: FlagIcon },
+        { name: 'Tarefas', href: '/tarefas', icon: ClipboardDocumentCheckIcon },
+        { name: 'Revisões', href: '/revisoes', icon: ArrowPathIcon },
+        { name: 'Meu plano semanal', href: '/plano-semanal', icon: CalendarDaysIcon },
+        { name: 'Desempenho', href: '/desempenho', icon: ChartBarIcon },
     ];
 }
 
