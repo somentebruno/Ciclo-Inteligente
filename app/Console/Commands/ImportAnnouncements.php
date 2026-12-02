@@ -1,0 +1,139 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\Announcement;
+use App\Services\PciConcursosService;
+use Illuminate\Console\Command;
+use Illuminate\Support\Sleep;
+use RuntimeException;
+
+/**
+ * PCI has no call that lists everything, so this combines many narrower
+ * queries and merges what they return. Coverage is broad, not guaranteed.
+ */
+class ImportAnnouncements extends Command
+{
+    protected $signature = 'announcements:import';
+
+    protected $description = 'Importa os editais abertos da PCI Concursos';
+
+    private const REGIONS = ['norte', 'nordeste', 'centro-oeste', 'sudeste', 'sul'];
+
+    // uf => [state name, capital]
+    private const STATES = [
+        'ac' => ['Acre', 'Rio Branco'],
+        'al' => ['Alagoas', 'Maceió'],
+        'am' => ['Amazonas', 'Manaus'],
+        'ap' => ['Amapá', 'Macapá'],
+        'ba' => ['Bahia', 'Salvador'],
+        'ce' => ['Ceará', 'Fortaleza'],
+        'df' => ['Distrito Federal', 'Brasília'],
+        'es' => ['Espírito Santo', 'Vitória'],
+        'go' => ['Goiás', 'Goiânia'],
+        'ma' => ['Maranhão', 'São Luís'],
+        'mg' => ['Minas Gerais', 'Belo Horizonte'],
+        'ms' => ['Mato Grosso do Sul', 'Campo Grande'],
+        'mt' => ['Mato Grosso', 'Cuiabá'],
+        'pa' => ['Pará', 'Belém'],
+        'pb' => ['Paraíba', 'João Pessoa'],
+        'pe' => ['Pernambuco', 'Recife'],
+        'pi' => ['Piauí', 'Teresina'],
+        'pr' => ['Paraná', 'Curitiba'],
+        'rj' => ['Rio de Janeiro', 'Rio de Janeiro'],
+        'rn' => ['Rio Grande do Norte', 'Natal'],
+        'ro' => ['Rondônia', 'Porto Velho'],
+        'rr' => ['Roraima', 'Boa Vista'],
+        'rs' => ['Rio Grande do Sul', 'Porto Alegre'],
+        'sc' => ['Santa Catarina', 'Florianópolis'],
+        'se' => ['Sergipe', 'Aracaju'],
+        'sp' => ['São Paulo', 'São Paulo'],
+        'to' => ['Tocantins', 'Palmas'],
+    ];
+
+    private const POSITIONS = [
+        'professor', 'assistente', 'auxiliar', 'analista', 'técnico', 'enfermeiro', 'motorista', 'médico', 'agente',
+    ];
+
+    public function handle(PciConcursosService $pci): int
+    {
+        $found = [];
+        $failures = 0;
+        $queries = $this->queries();
+
+        foreach ($queries as [$tool, $arguments]) {
+            try {
+                foreach ($pci->call($tool, $arguments) as $item) {
+                    if ($item['id'] > 0) {
+                        $found[$item['id']] = $this->merge($found[$item['id']] ?? null, $item);
+                    }
+                }
+            } catch (RuntimeException $e) {
+                $failures++;
+                $this->warn($tool.' '.json_encode($arguments, JSON_UNESCAPED_UNICODE).': '.$e->getMessage());
+            }
+
+            // Be gentle with a free public service.
+            Sleep::for(200)->milliseconds();
+        }
+
+        if ($found === []) {
+            $this->error('Nenhum edital recebido; os dados atuais foram mantidos.');
+
+            return self::FAILURE;
+        }
+
+        foreach ($found as $id => $item) {
+            $item['search_text'] = Announcement::normalize(implode(' ', [$item['title'], ...$item['positions']]));
+            // touch() marks it as seen today even when nothing changed.
+            Announcement::updateOrCreate(['id' => $id], $item)->touch();
+        }
+
+        // Closed ones, plus undated ones that stopped showing up.
+        Announcement::whereDate('ends_at', '<', today())
+            ->orWhere(fn ($query) => $query->whereNull('ends_at')->where('updated_at', '<', now()->subWeek()))
+            ->delete();
+
+        $this->info(count($found)." editais importados; {$failures} de ".count($queries).' consultas falharam.');
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * @return array<int, array{0: string, 1: array<string, string>}>
+     */
+    private function queries(): array
+    {
+        $queries = [];
+
+        foreach (self::REGIONS as $region) {
+            $queries[] = ['listar_concursos', ['regiao' => $region]];
+        }
+
+        foreach (self::STATES as $uf => [$state, $capital]) {
+            $queries[] = ['pesquisar_concursos', ['termo' => $state, 'uf' => $uf]];
+            $queries[] = ['buscar_por_cidade', ['uf' => $uf, 'cidade' => $capital]];
+
+            foreach (self::POSITIONS as $position) {
+                $queries[] = ['buscar_por_cargo', ['cargo' => $position, 'uf' => $uf]];
+            }
+        }
+
+        return $queries;
+    }
+
+    // Position searches only return the matching positions, so they add up.
+    private function merge(?array $current, array $item): array
+    {
+        unset($item['id']);
+
+        if ($current === null) {
+            return $item;
+        }
+
+        $current['positions'] = array_values(array_unique([...$current['positions'], ...$item['positions']]));
+        $current['positions_total'] = max($current['positions_total'], $item['positions_total'], count($current['positions']));
+
+        return $current;
+    }
+}
