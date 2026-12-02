@@ -59,14 +59,18 @@ class AnnouncementPageTest extends TestCase
             ->where('announcements.0.id', 100));
     }
 
-    public function test_searches_ignoring_accents_and_hides_expired(): void
+    public function test_searches_ignoring_accents_and_lists_closed_ones_after_open_ones(): void
     {
-        $this->seedRows(1, ['search_text' => 'secretaria de saude medico']);
         $this->seedRows(1, ['search_text' => 'secretaria de saude medico', 'ends_at' => now()->subDay()], 2);
+        $this->seedRows(1, ['search_text' => 'secretaria de saude medico']);
+        $this->seedRows(1, ['search_text' => 'secretaria de saude medico', 'ends_at' => now()->subDays(200)], 3);
 
         $this->visit('?q='.urlencode('Médico SAÚDE'))->assertInertia(fn (Assert $page) => $page
-            ->has('announcements', 1)
-            ->where('announcements.0.id', 1));
+            ->has('announcements', 2)
+            ->where('announcements.0.id', 1)
+            ->where('announcements.0.closed', false)
+            ->where('announcements.1.id', 2)
+            ->where('announcements.1.closed', true));
         $this->visit('?q=%25')->assertInertia(fn (Assert $page) => $page->has('announcements', 0));
     }
 

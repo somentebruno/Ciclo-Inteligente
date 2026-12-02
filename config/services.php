@@ -26,6 +26,8 @@ return [
 
     'pci' => [
         'url' => env('PCI_MCP_URL', 'https://mcp.pciconcursos.com.br/mcp'),
+        // Editais added by hand, merged into the list by announcements:import.
+        'manual_file' => env('PCI_MANUAL_FILE', database_path('data/manual-announcements.json')),
     ],
 
 ];

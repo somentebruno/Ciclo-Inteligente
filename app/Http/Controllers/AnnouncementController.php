@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Console\Commands\ImportAnnouncements;
 use App\Models\Announcement;
 use App\Models\Course;
 use Illuminate\Http\JsonResponse;
@@ -30,8 +31,13 @@ class AnnouncementController extends Controller
         $uf = $request->query('uf');
         $uf = is_string($uf) && in_array(strtolower($uf), self::UFS, true) ? strtolower($uf) : '';
 
-        $query = Announcement::query()
-            ->where(fn ($open) => $open->whereNull('ends_at')->orWhereDate('ends_at', '>=', today()));
+        $today = today()->toDateString();
+
+        // Open ones, closed ones still in the retention window, and every manual one.
+        $query = Announcement::query()->where(fn ($listed) => $listed
+            ->where('source', 'manual')
+            ->orWhereNull('ends_at')
+            ->orWhereDate('ends_at', '>=', today()->subDays(ImportAnnouncements::RETENTION_DAYS)));
 
         if ($uf !== '') {
             $query->where('uf', strtoupper($uf));
@@ -47,8 +53,15 @@ class AnnouncementController extends Controller
         $lastPage = max(1, (int) ceil($total / self::PER_PAGE));
         $page = min($lastPage, max(1, (int) $request->query('page', 1)));
 
-        // Closest deadline first, undated ones last.
-        $announcements = $query->orderByRaw('ends_at is null')->orderBy('ends_at')->orderBy('id')
+        // Open ones first (closest deadline first, undated last), then closed
+        // ones (most recently closed first).
+        $closed = 'case when ends_at is not null and ends_at < ? then 1 else 0 end';
+        $announcements = $query
+            ->orderByRaw($closed, [$today])
+            ->orderByRaw('case when ends_at is null then 1 else 0 end')
+            ->orderByRaw('case when ends_at >= ? then ends_at end asc', [$today])
+            ->orderBy('ends_at', 'desc')
+            ->orderBy('id')
             ->forPage($page, self::PER_PAGE)
             ->get();
 
@@ -61,6 +74,7 @@ class AnnouncementController extends Controller
             'summary' => $item->summary,
             'startsAt' => $item->starts_at?->toDateString(),
             'endsAt' => $item->ends_at?->toDateString(),
+            'closed' => $item->ends_at !== null && $item->ends_at->isBefore(today()),
             'positions' => $item->positions,
             'positionsTotal' => $item->positions_total,
             'url' => $item->url,
