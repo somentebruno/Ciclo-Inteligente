@@ -48,11 +48,17 @@ Route::get('/debug-onboarding', function () {
             'studied_topics' => [],
         ];
 
+        $session = app('session.store');
+        $session->start();
+        $csrfToken = $session->token();
+        $payload['_token'] = $csrfToken;
+
         $request = \Illuminate\Http\Request::create('/onboarding', 'POST', $payload, [], [], [
             'HTTP_ACCEPT' => 'text/html',
+            'HTTP_X_CSRF_TOKEN' => $csrfToken,
         ]);
         $request->setUserResolver(fn () => $user);
-        $request->setLaravelSession(app('session.store'));
+        $request->setLaravelSession($session);
 
         $response = app()->handle($request);
 
