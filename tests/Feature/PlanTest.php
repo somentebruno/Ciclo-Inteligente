@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Announcement;
 use App\Models\Cargo;
 use App\Models\Course;
 use App\Models\StudyCycle;
+use App\Models\StudySession;
 use App\Models\StudyTask;
 use App\Models\Subject;
 use App\Models\Topic;
@@ -40,27 +42,38 @@ class PlanTest extends TestCase
         ]);
     }
 
-    public function test_plans_index_groups_cargos_by_orgao_with_counts(): void
+    public function test_plans_index_lists_each_plan_with_its_progress_and_stats(): void
     {
-        $course = Course::create([
-            'name' => 'Concurso X', 'orgao' => 'IBGE', 'slug' => 'x', 'is_active' => true,
-        ]);
+        Announcement::create(['id' => 4, 'title' => 'Instituto Brasileiro de Geografia e Estatística', 'image' => 'https://example.com/ibge.png', 'positions' => [], 'search_text' => 'ibge']);
+        $course = Course::create(['name' => 'Concurso X', 'orgao' => 'IBGE', 'slug' => 'x', 'announcement_id' => 4, 'is_active' => true]);
         $subject = Subject::create(['course_id' => $course->id, 'name' => 'Port', 'slug' => 'port']);
-        Topic::create(['subject_id' => $subject->id, 'name' => 'Crase', 'order' => 0]);
+        $topics = collect(['Crase', 'Regência', 'Concordância', 'Pontuação'])
+            ->map(fn ($name, $i) => Topic::create(['subject_id' => $subject->id, 'name' => $name, 'order' => $i]));
         Cargo::create(['course_id' => $course->id, 'name' => 'Agente', 'code' => 'ACA']);
+        $plan = StudyCycle::create(['user_id' => $this->user->id, 'course_id' => $course->id, 'name' => 'Plano IBGE']);
+        $plan->studiedTopics()->attach($topics[0]->id);
+        StudySession::create([
+            'user_id' => $this->user->id, 'study_cycle_id' => $plan->id, 'topic_id' => $topics[1]->id,
+            'studied_at' => now(), 'duration_minutes' => 574, 'questions_total' => 174, 'questions_correct' => 110,
+        ]);
+        $custom = Course::create(['name' => 'Meu', 'slug' => 'meu', 'user_id' => $this->user->id, 'is_active' => true]);
+        StudyCycle::create(['user_id' => $this->user->id, 'course_id' => $custom->id, 'name' => 'Pessoal', 'status' => 'archived']);
 
-        $this->get('/planos')->assertOk()->assertInertia(
-            fn (Assert $page) => $page
-                ->component('Planos/Index')
-                ->has('catalog', 1)
-                ->where('catalog.0.orgao', 'IBGE')
-                ->where('catalog.0.title', 'IBGE — Temporário 2026 (Pós-edital)')
-                ->has('catalog.0.cargos', 1)
-                ->where('catalog.0.cargos.0.subjects_count', 1)
-                ->where('catalog.0.cargos.0.topics_count', 1)
-                ->where('catalog.0.cargos.0.course_id', $course->id)
-                ->has('myPlans', 0)
-        );
+        $this->get('/planos')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Planos/Index')
+            ->has('myPlans', 2)
+            ->where('myPlans.0.name', 'Pessoal')
+            ->where('myPlans.0.edital', 'Plano personalizado')
+            ->where('myPlans.0.is_archived', true)
+            ->where('myPlans.0.study_time', null)
+            ->where('myPlans.0.accuracy', null)
+            ->where('myPlans.1.edital', 'Instituto Brasileiro de Geografia e Estatística')
+            ->where('myPlans.1.image', 'https://example.com/ibge.png')
+            ->where('myPlans.1.cargo_name', 'Agente')
+            ->where('myPlans.1.progress', 25)
+            ->where('myPlans.1.study_time', '9h34min')
+            ->where('myPlans.1.questions', 174)
+            ->where('myPlans.1.accuracy', 63));
     }
 
     public function test_create_plan_page_renders(): void

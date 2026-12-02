@@ -27,68 +27,74 @@ class PlanController extends Controller
     ];
 
     /**
-     * The student's plans + the catalog of available concursos, grouped by órgão.
-     * One plan per cargo: cargos whose course already has a plan are flagged so
-     * the UI can offer to delete it instead of creating a duplicate.
+     * The student's plans, newest first, each with its edital, logo and the
+     * same progress/hours/questions/desempenho figures as the plan page.
+     * New plans are created from "Provas e Concursos".
      */
     public function index(Request $request): Response
     {
-        $courses = Course::query()
-            ->catalog()
-            ->withCount(['subjects', 'topics'])
-            ->with([
-                'cargos:id,course_id,name,code',
-                'subjects:id,course_id,name,color',
-            ])
-            ->orderBy('name')
-            ->get();
-
-        $catalog = $courses
-            ->groupBy(fn (Course $course) => $course->orgao ?? 'Outros')
-            ->map(fn ($group, $orgao) => [
-                'orgao' => $orgao,
-                'title' => self::CATALOG_TITLES[$orgao] ?? $orgao,
-                'cargos' => $group->flatMap(fn (Course $course) => $course->cargos->map(fn ($cargo) => [
-                    'id' => $cargo->id,
-                    'course_id' => $course->id,
-                    'name' => $cargo->name,
-                    'code' => $cargo->code,
-                    'subjects_count' => $course->subjects_count,
-                    'topics_count' => $course->topics_count,
-                    'subjects' => $course->subjects->map(fn ($s) => [
-                        'id' => $s->id,
-                        'name' => $s->name,
-                        'color' => $s->color,
-                    ])->values(),
-                ]))->values(),
-            ])
-            ->values();
-
         $user = $this->currentUser($request);
         $activeId = $this->activePlan($request)?->id;
 
-        $myPlans = $user->studyCycles()
-            ->with([
-                'course' => fn ($q) => $q->withCount(['subjects', 'topics'])->with('cargos:id,course_id,name,code'),
-            ])
+        $plans = $user->studyCycles()
+            ->with(['course' => fn ($q) => $q->with('cargos:id,course_id,name,code')])
             ->latest('id')
-            ->get(['id', 'name', 'course_id', 'status', 'created_at'])
-            ->map(fn (StudyCycle $c) => [
+            ->get(['id', 'name', 'course_id', 'status', 'created_at']);
+
+        $announcements = Announcement::whereIn('id', $plans->pluck('course.announcement_id')->filter())
+            ->get(['id', 'title', 'image'])
+            ->keyBy('id');
+
+        $myPlans = $plans->map(function (StudyCycle $c) use ($activeId, $announcements) {
+            $course = $c->course;
+            $announcement = $announcements[$course?->announcement_id] ?? null;
+            $stats = $this->planStats($c);
+
+            return [
                 'id' => $c->id,
                 'name' => $c->name,
-                'course_id' => $c->course_id,
                 'is_active' => $c->id === $activeId,
                 'is_archived' => $c->status === 'archived',
-                'cargo_name' => $c->course?->cargos->first()?->name,
-                'subjects_count' => $c->course?->subjects_count ?? 0,
-                'topics_count' => $c->course?->topics_count ?? 0,
+                'edital' => $course?->user_id !== null
+                    ? 'Plano personalizado'
+                    : ($announcement?->title ?? ($course ? $this->editalLabel($course) : null)),
+                'image' => $announcement?->image,
+                'cargo_name' => $course?->cargos->first()?->name,
                 'created_at' => $c->created_at->format('d/m/Y'),
-            ]);
+                ...$stats,
+            ];
+        });
 
-        return Inertia::render('Planos/Index', [
-            'catalog' => $catalog,
-            'myPlans' => $myPlans,
-        ]);
+        return Inertia::render('Planos/Index', ['myPlans' => $myPlans]);
+    }
+
+    /**
+     * Topics studied over the course's studyable topics, plus the study
+     * sessions logged in the plan. Hours and accuracy are null when nothing
+     * was logged yet, so the UI can show a dash.
+     *
+     * @return array{progress: int, study_time: ?string, questions: int, accuracy: ?int}
+     */
+    private function planStats(StudyCycle $cycle): array
+    {
+        $studyable = Topic::query()
+            ->studyable()
+            ->whereHas('subject', fn ($q) => $q->where('course_id', $cycle->course_id));
+
+        $total = (clone $studyable)->count();
+        $studied = (clone $studyable)->whereIn('id', $cycle->studiedTopics()->pluck('topics.id'))->count();
+
+        $totals = StudySession::query()
+            ->where('study_cycle_id', $cycle->id)
+            ->selectRaw('COALESCE(SUM(duration_minutes), 0) as minutes, COALESCE(SUM(questions_total), 0) as qt, COALESCE(SUM(questions_correct), 0) as qc')
+            ->first();
+
+        return [
+            'progress' => $this->percent($studied, $total),
+            'study_time' => $totals->minutes > 0 ? $this->formatHoursMinutes((int) $totals->minutes) : null,
+            'questions' => (int) $totals->qt,
+            'accuracy' => $totals->qt > 0 ? $this->percent($totals->qc, $totals->qt) : null,
+        ];
     }
 
     /**
