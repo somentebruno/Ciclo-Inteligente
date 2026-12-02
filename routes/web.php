@@ -85,6 +85,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/planos/{cycle}', [PlanController::class, 'destroy'])->name('planos.destroy');
 
     Route::get('/announcements', [AnnouncementController::class, 'index'])->name('announcements');
+    Route::get('/announcements/courses/{course}/subjects', [AnnouncementController::class, 'subjects'])->name('announcements.subjects');
 
     Route::get('/desempenho', [DesempenhoController::class, 'index'])->name('desempenho');
 
