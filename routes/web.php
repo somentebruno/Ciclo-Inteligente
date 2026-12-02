@@ -83,6 +83,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/planos/{cycle}', [PlanController::class, 'show'])->name('planos.show');
     Route::patch('/planos/{cycle}', [PlanController::class, 'update'])->name('planos.update');
     Route::post('/planos/{cycle}/ativar', [PlanController::class, 'activate'])->name('planos.activate');
+    Route::patch('/planos/{cycle}/prova', [PlanController::class, 'updateExamDate'])->name('planos.prova');
     Route::post('/planos/{cycle}/arquivar', [PlanController::class, 'archive'])->name('planos.archive');
     Route::post('/planos/{cycle}/disciplinas', [PlanController::class, 'storeSubject'])->name('planos.disciplinas.store');
     Route::delete('/planos/{cycle}', [PlanController::class, 'destroy'])->name('planos.destroy');
