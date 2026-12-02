@@ -20,6 +20,62 @@ Route::get('/', function () {
     ]);
 })->name('welcome');
 
+// TEMP debug: simula POST /onboarding
+Route::get('/debug-onboarding', function () {
+    try {
+        $user = \App\Models\User::first();
+        if (! $user) {
+            return response()->json(['error' => 'no user in db']);
+        }
+        auth()->login($user);
+
+        $course = \App\Models\Course::whereNull('user_id')->with('subjects')->first();
+        if (! $course) {
+            return response()->json(['error' => 'no catalog course found']);
+        }
+
+        $payload = [
+            'course_id' => $course->id,
+            'weekly_hours' => 10,
+            'study_days' => [0, 1, 2, 3, 4, 5, 6],
+            'min_session_minutes' => 15,
+            'max_session_minutes' => 15,
+            'subjects' => $course->subjects->take(3)->map(fn ($s) => [
+                'subject_id' => $s->id,
+                'importance' => 3,
+                'knowledge' => 3,
+            ])->all(),
+            'studied_topics' => [],
+        ];
+
+        $request = \Illuminate\Http\Request::create('/onboarding', 'POST', $payload, [], [], [
+            'HTTP_ACCEPT' => 'text/html',
+        ]);
+        $request->setUserResolver(fn () => $user);
+        $request->setLaravelSession(app('session.store'));
+
+        $response = app()->handle($request);
+
+        return response()->json([
+            'status' => $response->getStatusCode(),
+            'payload_sent' => $payload,
+            'body_preview' => substr($response->getContent(), 0, 3000),
+        ]);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'error' => $e->getMessage(),
+            'class' => get_class($e),
+            'file' => $e->getFile(),
+            'line' => $e->getLine(),
+            'trace' => collect($e->getTrace())->take(25)->map(fn ($t) => [
+                'file' => $t['file'] ?? null,
+                'line' => $t['line'] ?? null,
+                'function' => ($t['class'] ?? '') . ($t['type'] ?? '') . ($t['function'] ?? ''),
+            ])->all(),
+        ], 500);
+    }
+});
+
 // Setup endpoint for Vercel migrations
 Route::get('/setup-migrations', function () {
     try {
