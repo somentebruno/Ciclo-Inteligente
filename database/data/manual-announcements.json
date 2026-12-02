@@ -1,0 +1,36 @@
+[
+    {
+        "id": 900000001,
+        "title": "SEMA - Secretaria de Estado de Meio Ambiente de Mato Grosso",
+        "uf": "MT",
+        "summary": "Cadastro de reserva até R$ 10.491,97 · Banca Cesgranrio",
+        "starts_at": "2026-09-17",
+        "ends_at": "2026-10-14",
+        "positions": [
+            "Analista de Meio Ambiente",
+            "Analista de Desenvolvimento Econômico e Social"
+        ],
+        "url": "https://www.cesgranrio.org.br",
+        "image": null
+    },
+    {
+        "id": 900000002,
+        "title": "Câmara Municipal de Cuiabá",
+        "uf": "MT",
+        "summary": "26 vagas até R$ 11.629,67 · Banca Selecon",
+        "starts_at": "2026-10-29",
+        "ends_at": "2026-11-30",
+        "positions": [
+            "Técnico Legislativo",
+            "Analista Legislativo - Tecnologia da Informação",
+            "Analista Legislativo - Segurança do Trabalho",
+            "Analista Legislativo - Psicologia",
+            "Analista Legislativo - Serviço Social",
+            "Analista Legislativo - Jornalismo",
+            "Contador",
+            "Controlador Interno"
+        ],
+        "url": "https://selecon-mt.selecao.net.br/informacoes/102/",
+        "image": null
+    }
+]

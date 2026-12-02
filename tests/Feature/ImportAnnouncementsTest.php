@@ -12,10 +12,21 @@ class ImportAnnouncementsTest extends TestCase
 {
     use RefreshDatabase;
 
+    private string $manualFile;
+
     protected function setUp(): void
     {
         parent::setUp();
         Sleep::fake();
+        $this->manualFile = tempnam(sys_get_temp_dir(), 'manual');
+        file_put_contents($this->manualFile, '[]');
+        config(['services.pci.manual_file' => $this->manualFile]);
+    }
+
+    protected function tearDown(): void
+    {
+        @unlink($this->manualFile);
+        parent::tearDown();
     }
 
     private function rpc(array $data)
@@ -31,10 +42,10 @@ class ImportAnnouncementsTest extends TestCase
         ];
     }
 
-    private function expiredRow(): void
+    private function expiredRow(int $id = 1, int $daysAgo = 200): void
     {
         Announcement::create([
-            'id' => 1, 'title' => 'Velho', 'ends_at' => now()->subDay(), 'positions' => [], 'search_text' => 'velho',
+            'id' => $id, 'title' => 'Velho', 'ends_at' => now()->subDays($daysAgo), 'positions' => [], 'search_text' => 'velho',
         ]);
     }
 
@@ -73,16 +84,45 @@ class ImportAnnouncementsTest extends TestCase
         $this->assertStringContainsString('cargo 40', Announcement::first()->search_text);
     }
 
-    public function test_a_failing_query_does_not_stop_the_import_and_expired_rows_are_removed(): void
+    public function test_a_failing_query_does_not_stop_the_import_and_old_closed_rows_are_removed(): void
     {
-        $this->expiredRow();
+        $this->expiredRow(1, 200);
+        $this->expiredRow(2, 30);
         Http::fake(fn ($r) => $r['params']['name'] === 'listar_concursos'
             ? $this->rpc([$this->item([])])
             : Http::response('', 500));
 
         $this->artisan('announcements:import')->assertSuccessful();
 
-        $this->assertSame([7], Announcement::pluck('id')->all());
+        // Closed for 30 days is kept until the exam; 200 days is gone.
+        $this->assertSame([2, 7], Announcement::orderBy('id')->pluck('id')->all());
+    }
+
+    public function test_syncs_manual_announcements_and_never_expires_them(): void
+    {
+        $manual = fn (array $extra = []) => $extra + [
+            'id' => 900000001, 'title' => 'SEMA - Secretaria de Estado de Meio Ambiente', 'uf' => 'MT',
+            'summary' => 'Cadastro de reserva', 'starts_at' => '2026-09-17', 'ends_at' => now()->subDays(400)->toDateString(),
+            'positions' => ['Analista de Meio Ambiente'], 'url' => 'https://www.cesgranrio.org.br', 'image' => null,
+        ];
+        file_put_contents($this->manualFile, json_encode([$manual(), $manual(['id' => 900000002, 'title' => 'Câmara de Cuiabá'])]));
+        Announcement::create(['id' => 900000003, 'title' => 'Removido do arquivo', 'source' => 'manual', 'positions' => [], 'search_text' => 'x']);
+        Http::fake(fn () => $this->rpc([$this->item([])]));
+
+        $this->artisan('announcements:import')->assertSuccessful();
+
+        $this->assertSame([7, 900000001, 900000002], Announcement::orderBy('id')->pluck('id')->all());
+        $sema = Announcement::find(900000001);
+        $this->assertSame(['manual', 1], [$sema->source, $sema->positions_total]);
+        $this->assertStringContainsString('sema - secretaria de estado de meio ambiente analista de meio ambiente', $sema->search_text);
+    }
+
+    public function test_rejects_a_manual_file_with_a_pci_sized_id(): void
+    {
+        file_put_contents($this->manualFile, json_encode([['id' => 297000, 'title' => 'X', 'positions' => []]]));
+        Http::fake(fn () => $this->rpc([$this->item([])]));
+
+        $this->artisan('announcements:import')->assertFailed();
     }
 
     public function test_fails_and_keeps_data_when_pci_is_down(): void
