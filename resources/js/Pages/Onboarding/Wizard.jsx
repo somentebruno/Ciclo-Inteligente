@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
+import axios from 'axios';
 
 const STEPS = ['Concurso', 'Disponibilidade', 'Disciplinas', 'Dificuldade', 'Conteúdos', 'Já estudei'];
 
@@ -103,23 +104,166 @@ function Pill({ selected, children, onClick }) {
     );
 }
 
+const WEIGHT_OPTIONS = [1, 2, 3, 4, 5];
+
 /* --- Passo 1 (modo personalizado): monta disciplinas/tópicos do zero ---- */
-function CustomPlanForm({ name, onNameChange, subjects, onSubjectsChange }) {
+function CustomPlanForm({
+    name,
+    onNameChange,
+    subjects,
+    onSubjectsChange,
+    prefillAnnouncement = null,
+    selectedCargo = '',
+    onSelectedCargoChange,
+}) {
+    const [pdfLoading, setPdfLoading] = useState(false);
+    const [pdfStatus, setPdfStatus] = useState(null); // { type: 'success' | 'error', text: string }
+
     const addSubject = () =>
-        onSubjectsChange([...subjects, { key: crypto.randomUUID(), name: '', topicsText: '' }]);
+        onSubjectsChange([...subjects, { key: crypto.randomUUID(), name: '', weight: 3, topicsText: '' }]);
 
     const removeSubject = (key) => onSubjectsChange(subjects.filter((s) => s.key !== key));
 
     const updateSubject = (key, patch) =>
         onSubjectsChange(subjects.map((s) => (s.key === key ? { ...s, ...patch } : s)));
 
+    const handlePdfUpload = async (event) => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (!file) return;
+
+        const formData = new FormData();
+        formData.append('pdf', file);
+        if (selectedCargo) {
+            formData.append('cargo', selectedCargo);
+        }
+
+        setPdfLoading(true);
+        setPdfStatus(null);
+        try {
+            const { data } = await axios.post('/onboarding/parse-pdf', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+            });
+            const extracted = data?.subjects ?? [];
+            if (extracted.length === 0) {
+                setPdfStatus({
+                    type: 'error',
+                    text: 'Nenhuma disciplina foi identificada automaticamente nesse PDF. Você pode adicioná-las manualmente abaixo.',
+                });
+                return;
+            }
+
+            onSubjectsChange(
+                extracted.map((item) => ({
+                    key: crypto.randomUUID(),
+                    name: item.name ?? '',
+                    weight: item.weight ?? 3,
+                    topicsText: (item.topics ?? []).join('\n'),
+                })),
+            );
+            const totalTopics = extracted.reduce((sum, item) => sum + (item.topics?.length ?? 0), 0);
+            setPdfStatus({
+                type: 'success',
+                text: `${extracted.length} disciplinas e ${totalTopics} tópicos extraídos do edital. Revise ou ajuste abaixo antes de continuar.`,
+            });
+        } catch (err) {
+            setPdfStatus({
+                type: 'error',
+                text:
+                    err.response?.data?.message ||
+                    err.response?.data?.errors?.pdf?.[0] ||
+                    'Não foi possível ler o PDF enviado.',
+            });
+        } finally {
+            setPdfLoading(false);
+        }
+    };
+
     return (
         <section>
             <h2 className="text-lg font-semibold text-slate-900">Crie seu plano personalizado</h2>
             <p className="mt-1 text-sm text-slate-500">
-                Sem edital cadastrado? Sem problema — dê um nome ao plano e cadastre as disciplinas
-                (e os tópicos de cada uma, se quiser tarefas automáticas).
+                {prefillAnnouncement
+                    ? 'Escolha o cargo desejado e, se tiver o PDF do edital, anexe-o abaixo para extrair disciplinas, tópicos e pesos automaticamente.'
+                    : 'Sem edital cadastrado? Dê um nome ao plano, anexe o PDF do edital (opcional) ou cadastre as disciplinas e tópicos manualmente.'}
             </p>
+
+            {prefillAnnouncement && (
+                <div className="mt-4 rounded-xl border border-brand-200 bg-brand-50/60 p-4 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <span className="text-xs font-semibold uppercase tracking-wide text-brand-700">
+                                Edital selecionado
+                            </span>
+                            <p className="font-semibold text-slate-900">
+                                {prefillAnnouncement.title}
+                                {prefillAnnouncement.uf ? ` (${prefillAnnouncement.uf})` : ''}
+                            </p>
+                        </div>
+                        {prefillAnnouncement.url && (
+                            <a
+                                href={prefillAnnouncement.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-xs font-semibold text-brand-600 hover:underline"
+                            >
+                                Abrir edital no PCI ↗
+                            </a>
+                        )}
+                    </div>
+
+                    {prefillAnnouncement.positions?.length > 0 && (
+                        <div className="mt-3">
+                            <label className="block text-xs font-medium text-slate-700">Vaga / Cargo</label>
+                            <select
+                                value={selectedCargo}
+                                onChange={(e) => onSelectedCargoChange(e.target.value)}
+                                className="mt-1 w-full rounded-lg border-slate-300 bg-white text-sm focus:border-brand-500 focus:ring-brand-500"
+                            >
+                                <option value="">Selecione um cargo (opcional)</option>
+                                {prefillAnnouncement.positions.map((pos, idx) => (
+                                    <option key={idx} value={pos}>
+                                        {pos}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <p className="text-sm font-medium text-slate-800">Anexar PDF do edital (opcional)</p>
+                        <p className="text-xs text-slate-500">
+                            Extrai automaticamente disciplinas, conteúdos e pesos sugeridos (máx. 20 MB).
+                        </p>
+                    </div>
+                    <label className="cursor-pointer rounded-lg border border-brand-600 bg-white px-3.5 py-2 text-xs font-semibold text-brand-700 transition hover:bg-brand-50">
+                        {pdfLoading ? 'Lendo PDF...' : 'Selecionar PDF'}
+                        <input
+                            type="file"
+                            accept="application/pdf,.pdf"
+                            disabled={pdfLoading}
+                            onChange={handlePdfUpload}
+                            className="sr-only"
+                        />
+                    </label>
+                </div>
+                {pdfStatus && (
+                    <p
+                        className={
+                            'mt-3 rounded-lg px-3 py-2 text-xs font-medium ' +
+                            (pdfStatus.type === 'success'
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : 'bg-red-50 text-red-700')
+                        }
+                    >
+                        {pdfStatus.text}
+                    </p>
+                )}
+            </div>
 
             <div className="mt-5">
                 <label className="block text-sm font-medium text-slate-700">Nome do plano</label>
@@ -135,14 +279,28 @@ function CustomPlanForm({ name, onNameChange, subjects, onSubjectsChange }) {
             <div className="mt-5 space-y-4">
                 {subjects.map((s, i) => (
                     <div key={s.key} className="rounded-xl border border-slate-200 p-4">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             <input
                                 type="text"
                                 value={s.name}
                                 onChange={(e) => updateSubject(s.key, { name: e.target.value })}
                                 placeholder={`Disciplina ${i + 1}`}
-                                className="flex-1 rounded-lg border-slate-300 text-sm font-medium focus:border-brand-500 focus:ring-brand-500"
+                                className="min-w-0 flex-1 rounded-lg border-slate-300 text-sm font-medium focus:border-brand-500 focus:ring-brand-500"
                             />
+                            <label className="flex items-center gap-1.5 text-xs text-slate-500">
+                                <span>Peso</span>
+                                <select
+                                    value={s.weight ?? 3}
+                                    onChange={(e) => updateSubject(s.key, { weight: parseFloat(e.target.value) })}
+                                    className="rounded-lg border-slate-300 py-1.5 text-xs font-medium text-slate-700 focus:border-brand-500 focus:ring-brand-500"
+                                >
+                                    {WEIGHT_OPTIONS.map((w) => (
+                                        <option key={w} value={w}>
+                                            {w}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
                             {subjects.length > 1 && (
                                 <button
                                     type="button"
@@ -185,6 +343,7 @@ export default function Wizard({
     preselectedCourseId = null,
     plannedCourseIds = [],
     startPersonalizado = false,
+    prefillAnnouncement = null,
 }) {
     const [step, setStep] = useState(1);
     const [mode, setMode] = useState(startPersonalizado ? 'personalizado' : 'existente');
@@ -197,11 +356,25 @@ export default function Wizard({
     const [errors, setErrors] = useState({});
 
     // Formulário do plano personalizado (Passo 1, modo alternativo).
-    const [customName, setCustomName] = useState('');
+    const buildAnnouncementPlanName = (announcement, cargo) =>
+        announcement ? (cargo ? `${announcement.title} — ${cargo}` : announcement.title) : '';
+
+    const [selectedCargo, setSelectedCargo] = useState(prefillAnnouncement?.selectedCargo ?? '');
+    const [customName, setCustomName] = useState(
+        buildAnnouncementPlanName(prefillAnnouncement, prefillAnnouncement?.selectedCargo ?? ''),
+    );
     const [customSubjects, setCustomSubjects] = useState([
-        { key: crypto.randomUUID(), name: '', topicsText: '' },
+        { key: crypto.randomUUID(), name: '', weight: 3, topicsText: '' },
     ]);
     const [customSubmitting, setCustomSubmitting] = useState(false);
+
+    const handleCargoChange = (newCargo) => {
+        const previousAutoName = buildAnnouncementPlanName(prefillAnnouncement, selectedCargo);
+        setSelectedCargo(newCargo);
+        if (!customName || customName === previousAutoName) {
+            setCustomName(buildAnnouncementPlanName(prefillAnnouncement, newCargo));
+        }
+    };
 
     // Courses the student already has a plan for (one plan per cargo).
     const isPlanned = (id) => plannedCourseIds.includes(id);
@@ -275,9 +448,11 @@ export default function Wizard({
             '/onboarding/custom',
             {
                 name: customName,
+                orgao: prefillAnnouncement?.title ?? null,
                 subjects: customSubjects
                     .map((s) => ({
                         name: s.name.trim(),
+                        weight: s.weight ?? 3,
                         topics: s.topicsText
                             .split('\n')
                             .map((t) => t.trim())
@@ -304,7 +479,7 @@ export default function Wizard({
                 weekly_hours: Math.max(1, Math.round(weeklyHours)),
                 subjects: subjects.map((s) => ({
                     subject_id: s.id,
-                    importance: DEFAULT_IMPORTANCE,
+                    importance: s.weight ?? DEFAULT_IMPORTANCE,
                     knowledge: DIFFICULTY_TO_KNOWLEDGE[config[s.id]?.difficulty ?? 'medio'],
                 })),
                 studied_topics: studied,
@@ -360,6 +535,9 @@ export default function Wizard({
                                         onNameChange={setCustomName}
                                         subjects={customSubjects}
                                         onSubjectsChange={setCustomSubjects}
+                                        prefillAnnouncement={prefillAnnouncement}
+                                        selectedCargo={selectedCargo}
+                                        onSelectedCargoChange={handleCargoChange}
                                     />
                                 ) : (
                                     <section>

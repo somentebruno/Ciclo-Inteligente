@@ -10,7 +10,7 @@ export COMPOSER_PROCESS_TIMEOUT=0
 # named-volume mount point.
 if [ ! -f "vendor/autoload.php" ]; then
     echo "==> Installing Composer dependencies..."
-    composer install --no-interaction --prefer-dist --no-audit --optimize-autoloader
+    composer install --no-interaction --prefer-dist --optimize-autoloader
 fi
 
 # Ensure .env exists
