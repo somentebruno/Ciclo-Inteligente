@@ -91,6 +91,29 @@ TEXT;
         $this->assertTrue($subjects->has('Legislação Do Sus'));
     }
 
+    public function test_joins_wrapped_lines_splits_numbered_topics_and_stops_at_cronograma(): void
+    {
+        $text = <<<'TEXT'
+ANEXO I - CONTEÚDO PROGRAMÁTICO
+POLÍTICAS PÚBLICAS: A Política de Saúde e o Sistema Único de Saúde (SUS). 2. Estrutura e organização
+do Sistema Único de Saúde. 3. Financiamento e critérios de alocação de Recursos no SUS.
+PUBLICAÇÃO DO EDITAL DE ABERTURA12/11/2026
+ISENÇÃO DA TAXA DE INSCRIÇÃO DATA
+12/11 a 16/11/2026
+TEXT;
+
+        $result = app(EditalPdfParserService::class)->parseText($text);
+        $subjects = collect($result['subjects'])->keyBy('name');
+
+        $this->assertTrue($subjects->has('Políticas Públicas'));
+        $topics = $subjects['Políticas Públicas']['topics'];
+        $this->assertSame([
+            'A Política de Saúde e o Sistema Único de Saúde (SUS)',
+            'Estrutura e organização do Sistema Único de Saúde',
+            'Financiamento e critérios de alocação de Recursos no SUS',
+        ], $topics);
+    }
+
     public function test_onboarding_prefills_from_announcement_and_cargo(): void
     {
         $announcement = Announcement::create([

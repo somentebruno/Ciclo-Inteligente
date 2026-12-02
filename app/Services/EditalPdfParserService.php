@@ -251,8 +251,14 @@ class EditalPdfParserService
                 continue;
             }
 
-            // Skip pure section headers (e.g. "CONHECIMENTOS BÁSICOS")
+            // Stop if a new non-syllabus Anexo or Cronograma section starts after we already found subjects.
             $norm = $this->normalize($line);
+            if (($current !== null || $subjects !== []) && $this->isEndOfSyllabus($norm)) {
+                $flush();
+                break;
+            }
+
+            // Skip pure section headers (e.g. "CONHECIMENTOS BÁSICOS")
             if ($this->isSectionHeader($norm)) {
                 continue;
             }
@@ -350,6 +356,17 @@ class EditalPdfParserService
         return false;
     }
 
+    private function isEndOfSyllabus(string $norm): bool
+    {
+        if (preg_match('/^(?:anexo\s+[ivx0-9]+|cronograma\s+(?:previsto|de\s+execucao|do\s+concurso)|publicacao\s+do\s+edital|isencao\s+da\s+taxa)\b/', $norm)) {
+            return ! str_contains($norm, 'conteudo programatico')
+                && ! str_contains($norm, 'objetos de conhecimento')
+                && ! str_contains($norm, 'programa das provas');
+        }
+
+        return false;
+    }
+
     private function isNoiseLine(string $line): bool
     {
         if (preg_match('/^(?:p[áa]gina|pág\.?)\s*\d+/iu', $line)) {
@@ -419,9 +436,15 @@ class EditalPdfParserService
      */
     private function splitTopics(string $block): array
     {
-        // Normalize bullet points and inline numbered items into line/semicolon breaks.
+        // Rejoin soft line-wraps from PDF extraction while preserving explicit bullets/numbered items.
+        $block = preg_replace('/\n+(?!(?:[•▪●◦]|\d+(?:\.\d+)*\s*[-.)]?)\s)/u', ' ', $block);
+        $block = preg_replace('/\s+/', ' ', $block);
+
+        // Normalize bullet points and inline numbered items ("2. Estrutura...", "1.1 ...") into breaks.
         $block = preg_replace('/[•▪●◦]/u', "\n", $block);
         $block = preg_replace('/\s+(?=\d+\.\d+\s)/', "\n", $block);
+        $block = preg_replace('/(?<=[.!?])\s+(?=\d{1,2}\.\s+[A-ZÀ-Ú])/u', "\n", $block);
+        $block = preg_replace('/\s+(?=\d{1,2}\.\s+[A-ZÀ-Ú])/u', "\n", $block);
 
         $parts = preg_split('/[;\n]+/', $block) ?: [];
         $topics = [];
