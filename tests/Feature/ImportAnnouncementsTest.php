@@ -57,6 +57,22 @@ class ImportAnnouncementsTest extends TestCase
             && $r['params']['arguments'] === ['uf' => 'df', 'cidade' => 'Brasília']);
     }
 
+    public function test_fetches_every_position_by_title_when_the_list_is_cut_short(): void
+    {
+        $full = array_map(fn ($i) => "CARGO {$i}", range(1, 40));
+
+        Http::fake(fn ($r) => $this->rpc(match (true) {
+            $r['params']['name'] === 'listar_concursos' => [$this->item(['CARGO 1'])],
+            ($r['params']['arguments']['termo'] ?? '') === 'Secretaria de Saúde' => [$this->item($full)],
+            default => [],
+        }));
+
+        $this->artisan('announcements:import')->assertSuccessful();
+
+        $this->assertSame($full, Announcement::first()->positions);
+        $this->assertStringContainsString('cargo 40', Announcement::first()->search_text);
+    }
+
     public function test_a_failing_query_does_not_stop_the_import_and_expired_rows_are_removed(): void
     {
         $this->expiredRow();
