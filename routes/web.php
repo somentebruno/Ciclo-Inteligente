@@ -48,8 +48,7 @@ Route::get('/debug-onboarding', function () {
             'studied_topics' => [],
         ];
 
-        // Reproduz o que o OnboardingController@store faz SEM transaction,
-        // pra isolar qual query é a primeira a falhar.
+        // DENTRO de transaction — reproduz o erro
         \DB::enableQueryLog();
 
         $steps = [];
@@ -58,7 +57,10 @@ Route::get('/debug-onboarding', function () {
             $cargo = $course->cargos->first();
             $planLabel = $cargo ? $cargo->name : $course->name;
 
-            $steps[] = 'create StudyCycle (sem transaction)';
+            $steps[] = 'begin transaction';
+            \DB::beginTransaction();
+
+            $steps[] = 'create StudyCycle';
             $cycle = \App\Models\StudyCycle::create([
                 'user_id' => $user->id,
                 'course_id' => $course->id,
@@ -93,12 +95,12 @@ Route::get('/debug-onboarding', function () {
             $cycle->configuredSubjects()->sync($subjectPivot);
             $steps[] = 'synced subjects';
 
-            // Apaga o cycle criado
-            $cycle->delete();
-            $steps[] = 'cycle deleted';
+            \DB::rollBack();
+            $steps[] = 'rolled back';
 
             return response()->json(['ok' => true, 'steps' => $steps]);
         } catch (\Throwable $e) {
+            try { \DB::rollBack(); } catch (\Throwable $_) {}
             return response()->json([
                 'steps_completed' => $steps,
                 'error' => $e->getMessage(),
