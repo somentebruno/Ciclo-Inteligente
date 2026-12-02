@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Announcement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -12,13 +12,14 @@ class AnnouncementPageTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function fakePci(int $count): void
+    private function seedRows(int $count, array $attributes = [], int $from = 1): void
     {
-        $data = array_map(fn ($i) => ['id' => $i, 'titulo' => "Edital {$i}", 'uf' => 'MT'], range(1, $count));
-
-        Http::fake(['*' => Http::response([
-            'result' => ['content' => [['type' => 'text', 'text' => json_encode(['data' => $data])]]],
-        ])]);
+        foreach (range($from, $from + $count - 1) as $id) {
+            Announcement::create($attributes + [
+                'id' => $id, 'title' => "Edital {$id}", 'uf' => 'MT', 'positions' => [],
+                'search_text' => "edital {$id}", 'ends_at' => now()->addDays(10),
+            ]);
+        }
     }
 
     private function visit(string $query = '')
@@ -31,63 +32,48 @@ class AnnouncementPageTest extends TestCase
         $this->get('/announcements')->assertRedirect('/login');
     }
 
-    public function test_paginates_ten_per_page(): void
+    public function test_paginates_and_clamps_the_page(): void
     {
-        $this->fakePci(23);
+        $this->seedRows(23);
 
-        $this->visit('?page=3')->assertInertia(fn (Assert $page) => $page
+        $this->visit('?page=99')->assertInertia(fn (Assert $page) => $page
             ->component('Announcements')
             ->has('announcements', 3)
-            ->where('pagination.lastPage', 3)
-            ->where('pagination.total', 23)
-            ->where('unavailable', false));
+            ->where('pagination.page', 3)
+            ->where('pagination.total', 23));
+        $this->visit('?page=abc')->assertInertia(fn (Assert $page) => $page->where('pagination.page', 1));
     }
 
-    public function test_out_of_range_page_falls_back_to_a_valid_one(): void
+    public function test_filters_by_state_over_every_stored_announcement(): void
     {
-        $this->fakePci(23);
+        $this->seedRows(35);
+        $this->seedRows(1, ['uf' => 'DF'], 100);
 
-        $this->visit('?page=99')->assertInertia(fn (Assert $page) => $page->where('pagination.page', 3));
-        $this->visit('?page=abc')->assertInertia(fn (Assert $page) => $page->where('pagination.page', 1));
+        $this->visit('?uf=df')->assertInertia(fn (Assert $page) => $page
+            ->has('announcements', 1)
+            ->where('announcements.0.id', 100));
+    }
+
+    public function test_searches_ignoring_accents_and_hides_expired(): void
+    {
+        $this->seedRows(1, ['search_text' => 'secretaria de saude medico']);
+        $this->seedRows(1, ['search_text' => 'secretaria de saude medico', 'ends_at' => now()->subDay()], 2);
+
+        $this->visit('?q='.urlencode('Médico SAÚDE'))->assertInertia(fn (Assert $page) => $page
+            ->has('announcements', 1)
+            ->where('announcements.0.id', 1));
+        $this->visit('?q=%25')->assertInertia(fn (Assert $page) => $page->has('announcements', 0));
     }
 
     public function test_invalid_filters_are_ignored(): void
     {
-        $this->fakePci(1);
+        $this->seedRows(1);
 
         foreach (['?q=%20%20&uf=zz', '?q[]=a&uf[]=b'] as $query) {
             $this->visit($query)->assertInertia(fn (Assert $page) => $page
                 ->where('filters.q', '')
-                ->where('filters.uf', ''));
+                ->where('filters.uf', '')
+                ->has('announcements', 1));
         }
-
-        Http::assertSent(fn ($r) => $r['params']['name'] === 'listar_concursos');
-        Http::assertNotSent(fn ($r) => $r['params']['name'] === 'pesquisar_concursos');
-    }
-
-    public function test_warns_when_the_list_without_term_is_partial(): void
-    {
-        $data = [['id' => 1, 'titulo' => 'X', 'uf' => 'MT']];
-        $meta = ['total_encontrado' => 457, 'link_lista' => 'https://example.com/todos'];
-
-        Http::fake(['*' => Http::response([
-            'result' => ['content' => [['type' => 'text', 'text' => json_encode(['meta' => $meta, 'data' => $data])]]],
-        ])]);
-
-        $this->visit('?uf=sp')->assertInertia(fn (Assert $page) => $page
-            ->where('coverage.shown', 1)
-            ->where('coverage.total', 457)
-            ->where('coverage.url', 'https://example.com/todos'));
-
-        $this->visit('?q=inss')->assertInertia(fn (Assert $page) => $page->where('coverage', null));
-    }
-
-    public function test_shows_notice_when_pci_is_unavailable(): void
-    {
-        Http::fake(['*' => Http::response('', 500)]);
-
-        $this->visit()->assertInertia(fn (Assert $page) => $page
-            ->where('unavailable', true)
-            ->has('announcements', 0));
     }
 }
