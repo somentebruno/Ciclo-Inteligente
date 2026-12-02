@@ -37,9 +37,11 @@ class HandleInertiaRequests extends Middleware
         $user = $this->currentUser($request);
 
         // The plan the user is currently viewing (single source of truth) plus
-        // all of their plans, so the top-bar selector can switch between them.
-        $active = $this->activePlan($request);
-        $plans = $user ? $this->plansFor($user) : collect();
+        // all of their plans, for the sidebar plan switcher. Lazy, so a
+        // controller that switches the active plan (opening a plan page) is
+        // reflected in the same response.
+        $active = fn () => $this->activePlan($request)?->only('id', 'name');
+        $plans = fn () => $user ? $this->plansFor($user) : collect();
 
         return [
             ...parent::share($request),
@@ -49,7 +51,7 @@ class HandleInertiaRequests extends Middleware
                     ? $user->only('id', 'name', 'email')
                     : null,
             ],
-            'currentPlan' => $active ? $active->only('id', 'name') : null,
+            'currentPlan' => $active,
             'userPlans' => $plans,
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

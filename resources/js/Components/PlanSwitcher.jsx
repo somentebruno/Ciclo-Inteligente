@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { Menu, MenuButton, MenuItem, MenuItems, MenuSection, MenuHeading, MenuSeparator } from '@headlessui/react';
 import { ChevronUpDownIcon, PlusIcon, Squares2X2Icon } from '@heroicons/react/24/outline';
 
@@ -19,11 +19,14 @@ function PlanLogo({ plan, size = 'h-8 w-8' }) {
 }
 
 function PlanOption({ plan, current }) {
+    // On a plan's own page, switching opens the chosen plan's page instead.
+    const onPlanPage = /^\/planos\/\d+/.test(usePage().url);
+
     return (
         <MenuItem>
             <button
                 type="button"
-                onClick={() => !current && router.post(`/planos/${plan.id}/ativar`, {}, { preserveScroll: true })}
+                onClick={() => !current && router.post(`/planos/${plan.id}/ativar`, onPlanPage ? { open: true } : {}, { preserveScroll: !onPlanPage })}
                 className="flex w-full items-center gap-3 px-3 py-2 text-left data-[focus]:bg-slate-50 dark:data-[focus]:bg-slate-800"
             >
                 <PlanLogo plan={plan} size="h-9 w-9" />

@@ -247,6 +247,10 @@ class PlanController extends Controller
 
         abort_unless($cycle->user_id === $user->id, 403);
 
+        // Opening a plan makes it the active one, so the sidebar switcher,
+        // "Disciplinas" and the other pages all follow the plan on screen.
+        $request->session()->put('active_cycle_id', $cycle->id);
+
         $cycle->loadMissing([
             'course' => fn ($q) => $q->withCount(['subjects', 'topics'])->with('cargos:id,course_id,name,code'),
         ]);
@@ -477,6 +481,11 @@ class PlanController extends Controller
         abort_unless($cycle->user_id === $user->id, 403);
 
         $request->session()->put('active_cycle_id', $cycle->id);
+
+        // From a plan's own page, staying "back" would keep showing the old plan.
+        if ($request->boolean('open')) {
+            return redirect()->route('planos.show', $cycle)->with('success', 'Plano ativo atualizado.');
+        }
 
         return back()->with('success', 'Plano ativo atualizado.');
     }
