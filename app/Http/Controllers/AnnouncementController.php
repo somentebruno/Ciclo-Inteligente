@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Announcement;
+use App\Models\Course;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -47,19 +50,24 @@ class AnnouncementController extends Controller
         // Closest deadline first, undated ones last.
         $announcements = $query->orderByRaw('ends_at is null')->orderBy('ends_at')->orderBy('id')
             ->forPage($page, self::PER_PAGE)
-            ->get()
-            ->map(fn (Announcement $item) => [
-                'id' => $item->id,
-                'title' => $item->title,
-                'uf' => $item->uf,
-                'summary' => $item->summary,
-                'startsAt' => $item->starts_at?->toDateString(),
-                'endsAt' => $item->ends_at?->toDateString(),
-                'positions' => $item->positions,
-                'positionsTotal' => $item->positions_total,
-                'url' => $item->url,
-                'image' => $item->image,
-            ]);
+            ->get();
+
+        $contents = $this->contents($announcements->pluck('id')->all());
+
+        $announcements = $announcements->map(fn (Announcement $item) => [
+            'id' => $item->id,
+            'title' => $item->title,
+            'uf' => $item->uf,
+            'summary' => $item->summary,
+            'startsAt' => $item->starts_at?->toDateString(),
+            'endsAt' => $item->ends_at?->toDateString(),
+            'positions' => $item->positions,
+            'positionsTotal' => $item->positions_total,
+            'url' => $item->url,
+            'image' => $item->image,
+            // Keyed by normalized position name; an object even when empty.
+            'contents' => (object) ($contents[$item->id] ?? []),
+        ]);
 
         $updatedAt = Announcement::max('updated_at');
 
@@ -69,5 +77,55 @@ class AnnouncementController extends Controller
             'pagination' => ['page' => $page, 'lastPage' => $lastPage, 'total' => $total],
             'updatedAt' => $updatedAt ? Carbon::parse($updatedAt)->toDateString() : null,
         ]);
+    }
+
+    public function subjects(Course $course): JsonResponse
+    {
+        // Students' private courses are not part of the catalog.
+        abort_if($course->user_id !== null, 404);
+
+        $subjects = $course->subjects()
+            ->orderBy('id')
+            ->with(['topics' => fn ($query) => $query->orderBy('order')->orderBy('id')])
+            ->get()
+            ->map(fn ($subject) => ['name' => $subject->name, 'topics' => $subject->topics->pluck('name')]);
+
+        return response()->json($subjects);
+    }
+
+    /**
+     * Catalog courses linked to these announcements, keyed by announcement id
+     * and then by the normalized name of each of the course's cargos.
+     *
+     * @param  array<int, int>  $announcementIds
+     * @return array<int, array<string, array<string, mixed>>>
+     */
+    private function contents(array $announcementIds): array
+    {
+        $courses = Course::catalog()
+            ->whereIn('announcement_id', $announcementIds)
+            ->with('cargos:id,course_id,name')
+            ->withCount([
+                'subjects',
+                'topics',
+                'studyCycles as students_count' => fn ($query) => $query->select(DB::raw('count(distinct user_id)')),
+            ])
+            ->get();
+
+        $contents = [];
+
+        foreach ($courses as $course) {
+            foreach ($course->cargos as $cargo) {
+                $contents[$course->announcement_id][Announcement::normalize(trim($cargo->name))] = [
+                    'courseId' => $course->id,
+                    'examBoard' => $course->exam_board,
+                    'subjects' => $course->subjects_count,
+                    'topics' => $course->topics_count,
+                    'students' => $course->students_count,
+                ];
+            }
+        }
+
+        return $contents;
     }
 }
