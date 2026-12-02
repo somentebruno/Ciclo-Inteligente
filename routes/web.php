@@ -48,24 +48,21 @@ Route::get('/debug-onboarding', function () {
             'studied_topics' => [],
         ];
 
-        $session = app('session.store');
-        $session->start();
-        $csrfToken = $session->token();
-        $payload['_token'] = $csrfToken;
-
-        $request = \Illuminate\Http\Request::create('/onboarding', 'POST', $payload, [], [], [
-            'HTTP_ACCEPT' => 'text/html',
-            'HTTP_X_CSRF_TOKEN' => $csrfToken,
-        ]);
+        // Chama o controller diretamente (bypassa CSRF/middleware)
+        $request = new \Illuminate\Http\Request();
+        $request->setMethod('POST');
+        $request->merge($payload);
         $request->setUserResolver(fn () => $user);
-        $request->setLaravelSession($session);
 
-        $response = app()->handle($request);
+        $controller = app(\App\Http\Controllers\OnboardingController::class);
+        $response = $controller->store($request);
 
         return response()->json([
-            'status' => $response->getStatusCode(),
+            'ok' => true,
             'payload_sent' => $payload,
-            'body_preview' => substr($response->getContent(), 0, 3000),
+            'response_type' => get_class($response),
+            'status' => method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null,
+            'target' => method_exists($response, 'getTargetUrl') ? $response->getTargetUrl() : null,
         ]);
     } catch (\Throwable $e) {
         return response()->json([
