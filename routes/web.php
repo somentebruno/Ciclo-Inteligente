@@ -48,28 +48,21 @@ Route::get('/debug-onboarding', function () {
             'studied_topics' => [],
         ];
 
-        // Reproduz o que o OnboardingController@store faz, passo a passo,
-        // registrando TODA query SQL e capturando o erro específico.
+        // Reproduz o que o OnboardingController@store faz SEM transaction,
+        // pra isolar qual query é a primeira a falhar.
         \DB::enableQueryLog();
-        \DB::listen(function ($q) { /* keep listening */ });
 
         $steps = [];
         try {
-            $steps[] = 'start: load course';
             $course = \App\Models\Course::with('cargos:id,course_id,name,code')->findOrFail($payload['course_id']);
-            $steps[] = 'course loaded id=' . $course->id;
-
             $cargo = $course->cargos->first();
             $planLabel = $cargo ? $cargo->name : $course->name;
 
-            $steps[] = 'begin transaction';
-            \DB::beginTransaction();
-
-            $steps[] = 'create StudyCycle';
+            $steps[] = 'create StudyCycle (sem transaction)';
             $cycle = \App\Models\StudyCycle::create([
                 'user_id' => $user->id,
                 'course_id' => $course->id,
-                'name' => 'Plano Debug — '.$planLabel,
+                'name' => 'Plano Debug ' . now()->format('His'),
                 'weekly_tasks' => 10,
                 'daily_tasks' => 2,
                 'weekly_hours' => $payload['weekly_hours'],
@@ -82,6 +75,12 @@ Route::get('/debug-onboarding', function () {
             ]);
             $steps[] = 'cycle created id=' . $cycle->id;
 
+            // Tenta o SELECT direto no cycle_subject (que falha dentro da transaction)
+            $steps[] = 'manual select cycle_subject';
+            $pivots = \DB::table('cycle_subject')->where('study_cycle_id', $cycle->id)->get();
+            $steps[] = 'select returned ' . count($pivots) . ' rows';
+
+            // Agora tenta o sync
             $steps[] = 'sync configuredSubjects';
             $subjectPivot = collect($payload['subjects'])
                 ->mapWithKeys(fn (array $s) => [
@@ -94,10 +93,12 @@ Route::get('/debug-onboarding', function () {
             $cycle->configuredSubjects()->sync($subjectPivot);
             $steps[] = 'synced subjects';
 
-            \DB::rollBack();
+            // Apaga o cycle criado
+            $cycle->delete();
+            $steps[] = 'cycle deleted';
+
             return response()->json(['ok' => true, 'steps' => $steps]);
         } catch (\Throwable $e) {
-            try { \DB::rollBack(); } catch (\Throwable $_) {}
             return response()->json([
                 'steps_completed' => $steps,
                 'error' => $e->getMessage(),
