@@ -84,6 +84,10 @@ class ImportAnnouncements extends Command
         }
 
         foreach ($found as $id => $item) {
+            if (count($item['positions']) < $item['positions_total']) {
+                $item['positions'] = $this->allPositions($pci, $id, $item);
+            }
+
             $item['search_text'] = Announcement::normalize(implode(' ', [$item['title'], ...$item['positions']]));
             // touch() marks it as seen today even when nothing changed.
             Announcement::updateOrCreate(['id' => $id], $item)->touch();
@@ -97,6 +101,30 @@ class ImportAnnouncements extends Command
         $this->info(count($found)." editais importados; {$failures} de ".count($queries).' consultas falharam.');
 
         return self::SUCCESS;
+    }
+
+    // Only the title search returns the complete list of positions.
+    private function allPositions(PciConcursosService $pci, int $id, array $item): array
+    {
+        $arguments = ['termo' => $item['title']];
+
+        if (preg_match('/^[A-Z]{2}$/', (string) $item['uf'])) {
+            $arguments['uf'] = strtolower($item['uf']);
+        }
+
+        try {
+            foreach ($pci->call('pesquisar_concursos', $arguments) as $match) {
+                if ($match['id'] === $id && count($match['positions']) > count($item['positions'])) {
+                    return $match['positions'];
+                }
+            }
+        } catch (RuntimeException $e) {
+            $this->warn("Cargos de {$item['title']}: {$e->getMessage()}");
+        }
+
+        Sleep::for(200)->milliseconds();
+
+        return $item['positions'];
     }
 
     /**
