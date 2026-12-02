@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Concerns\ResolvesCurrentUser;
+use App\Models\Announcement;
 use App\Models\Course;
 use App\Models\StudyCycle;
 use App\Models\Subject;
 use App\Models\Topic;
 use App\Services\CycleGeneratorService;
+use App\Services\EditalPdfParserService;
 use App\Services\TaskSchedulerService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +19,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 
 class OnboardingController extends Controller
 {
@@ -58,6 +62,7 @@ class OnboardingController extends Controller
                 'id' => $subject->id,
                 'name' => $subject->name,
                 'color' => $subject->color,
+                'weight' => (float) $subject->weight,
                 'topics' => $subject->topics
                     ->map(fn ($topic) => ['id' => $topic->id, 'name' => $topic->name])
                     ->values(),
@@ -105,15 +110,31 @@ class OnboardingController extends Controller
             }
         }
 
+        $announcement = null;
+        if ($announcementId = $request->integer('announcement')) {
+            $found = Announcement::find($announcementId);
+            if ($found) {
+                $announcement = [
+                    'id' => $found->id,
+                    'title' => $found->title,
+                    'uf' => $found->uf,
+                    'url' => $found->url,
+                    'positions' => $found->positions ?? [],
+                    'selectedCargo' => $request->string('cargo')->trim()->toString() ?: null,
+                ];
+            }
+        }
+
         return Inertia::render('Onboarding/Wizard', [
             'courses' => $courses->values(),
             'preselectedCourseId' => $preselectedCourseId,
             // Courses the student already has a plan for — one plan per cargo, so
             // these can't be picked again until the existing plan is deleted.
             'plannedCourseIds' => $user->studyCycles()->pluck('course_id')->all(),
-            // "Criar plano personalizado" (Planos/Novo.jsx) links here with
-            // ?personalizado=1 so Step 1 opens straight into the custom builder.
-            'startPersonalizado' => $request->boolean('personalizado'),
+            // "Criar plano personalizado" (Planos/Novo.jsx) or an announcement
+            // link from /announcements opens Step 1 straight into the custom builder.
+            'startPersonalizado' => $request->boolean('personalizado') || $announcement !== null,
+            'prefillAnnouncement' => $announcement,
         ]);
     }
 
@@ -126,8 +147,10 @@ class OnboardingController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'orgao' => ['nullable', 'string', 'max:255'],
             'subjects' => ['required', 'array', 'min:1'],
             'subjects.*.name' => ['required', 'string', 'max:255'],
+            'subjects.*.weight' => ['nullable', 'numeric', 'between:1,5'],
             'subjects.*.topics' => ['array'],
             'subjects.*.topics.*' => ['string', 'max:1000'],
         ]);
@@ -138,7 +161,7 @@ class OnboardingController extends Controller
             $course = Course::create([
                 'user_id' => $user->id,
                 'name' => $data['name'],
-                'orgao' => null,
+                'orgao' => $data['orgao'] ?? null,
                 'slug' => $this->uniqueCourseSlug($data['name']),
                 'description' => null,
                 'exam_board' => null,
@@ -152,11 +175,14 @@ class OnboardingController extends Controller
                     continue;
                 }
 
+                $rawWeight = (float) ($subjectData['weight'] ?? 3);
+                $weight = (int) round(min(5.0, max(1.0, $rawWeight)));
+
                 $subject = Subject::create([
                     'course_id' => $course->id,
                     'name' => $subjectName,
                     'slug' => $this->uniqueSubjectSlug($course->id, $subjectName),
-                    'weight' => 1,
+                    'weight' => $weight,
                     'difficulty' => 3,
                     'color' => self::PASTEL_COLORS[$subjectIndex % count(self::PASTEL_COLORS)],
                 ]);
@@ -182,6 +208,29 @@ class OnboardingController extends Controller
         });
 
         return redirect()->route('onboarding', ['course' => $course->id]);
+    }
+
+    /**
+     * Extract subjects, topics, and approximate weights from an uploaded
+     * edital PDF so the student can review and adjust them before saving.
+     */
+    public function parsePdf(Request $request, EditalPdfParserService $parser): JsonResponse
+    {
+        $data = $request->validate([
+            'pdf' => ['required', 'file', 'mimes:pdf', 'max:20480'],
+            'cargo' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        try {
+            $result = $parser->parseFile(
+                $request->file('pdf')->getRealPath(),
+                $data['cargo'] ?? null,
+            );
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json($result);
     }
 
     /**

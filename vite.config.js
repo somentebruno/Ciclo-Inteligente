@@ -25,6 +25,8 @@ export default defineConfig({
         },
         watch: {
             usePolling: true,
+            interval: 1000,
+            ignored: ['**/vendor/**', '**/node_modules/**', '**/storage/**', '**/.git/**'],
         },
     },
 });

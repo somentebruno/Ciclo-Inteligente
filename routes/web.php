@@ -53,6 +53,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/onboarding', [OnboardingController::class, 'index'])->name('onboarding');
     Route::post('/onboarding', [OnboardingController::class, 'store'])->name('onboarding.store');
     Route::post('/onboarding/custom', [OnboardingController::class, 'storeCustom'])->name('onboarding.custom');
+    Route::post('/onboarding/parse-pdf', [OnboardingController::class, 'parsePdf'])->name('onboarding.parse-pdf');
 
     // Navegação principal (Sidebar)
     Route::get('/metas-do-dia', [PlannerController::class, 'metas'])->name('metas');
