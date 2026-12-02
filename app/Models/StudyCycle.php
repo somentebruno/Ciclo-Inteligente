@@ -33,6 +33,7 @@ class StudyCycle extends Model
         'status',
         'generated_at',
         'onboarding_completed_at',
+        'exam_date',
     ];
 
     protected function casts(): array
@@ -48,6 +49,7 @@ class StudyCycle extends Model
             'lap_started_at' => 'datetime',
             'generated_at' => 'datetime',
             'onboarding_completed_at' => 'datetime',
+            'exam_date' => 'date',
         ];
     }
 

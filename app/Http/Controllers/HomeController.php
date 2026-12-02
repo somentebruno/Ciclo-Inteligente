@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Concerns\ResolvesCurrentUser;
+use App\Models\Announcement;
 use App\Models\StudyCycle;
 use App\Models\StudySession;
 use App\Models\StudyTask;
@@ -45,7 +46,29 @@ class HomeController extends Controller
             'weekly' => $this->weeklyProgress($user->id, $plan),
             'week' => $this->weekOverview($user->id, $planId, $today),
             'stats' => $planId ? $this->quadrantStats($user->id, $planId) : null,
+            'exam' => $plan ? $this->examCountdown($plan, $today) : null,
         ]);
+    }
+
+    /**
+     * "Faltam N dias para a prova": the active plan's exam date, titled with
+     * the edital it came from when there is one.
+     *
+     * @return array<string, mixed>
+     */
+    private function examCountdown(StudyCycle $plan, Carbon $today): array
+    {
+        $course = $plan->course;
+        $title = $course?->announcement_id
+            ? Announcement::whereKey($course->announcement_id)->value('title')
+            : null;
+
+        return [
+            'plan_id' => $plan->id,
+            'title' => $title ?? $course?->orgao ?? $plan->name,
+            'date' => $plan->exam_date?->toDateString(),
+            'days_left' => $plan->exam_date ? (int) $today->diffInDays($plan->exam_date, false) : null,
+        ];
     }
 
     /**

@@ -456,6 +456,20 @@ class PlanController extends Controller
     /**
      * Make the given plan the one the user is currently viewing.
      */
+    /**
+     * Set or clear the date of the plan's exam (Home countdown card).
+     */
+    public function updateExamDate(Request $request, StudyCycle $cycle): RedirectResponse
+    {
+        abort_unless($cycle->user_id === $this->currentUser($request)->id, 403);
+
+        $data = $request->validate(['exam_date' => ['nullable', 'date_format:Y-m-d']]);
+
+        $cycle->update(['exam_date' => $data['exam_date'] ?? null]);
+
+        return back()->with('success', $cycle->exam_date ? 'Data da prova salva.' : 'Data da prova removida.');
+    }
+
     public function activate(Request $request, StudyCycle $cycle): RedirectResponse
     {
         $user = $this->currentUser($request);
