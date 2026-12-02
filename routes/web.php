@@ -48,22 +48,63 @@ Route::get('/debug-onboarding', function () {
             'studied_topics' => [],
         ];
 
-        // Chama o controller diretamente (bypassa CSRF/middleware)
-        $request = new \Illuminate\Http\Request();
-        $request->setMethod('POST');
-        $request->merge($payload);
-        $request->setUserResolver(fn () => $user);
+        // Reproduz o que o OnboardingController@store faz, passo a passo,
+        // registrando TODA query SQL e capturando o erro específico.
+        \DB::enableQueryLog();
+        \DB::listen(function ($q) { /* keep listening */ });
 
-        $controller = app(\App\Http\Controllers\OnboardingController::class);
-        $response = $controller->store($request);
+        $steps = [];
+        try {
+            $steps[] = 'start: load course';
+            $course = \App\Models\Course::with('cargos:id,course_id,name,code')->findOrFail($payload['course_id']);
+            $steps[] = 'course loaded id=' . $course->id;
 
-        return response()->json([
-            'ok' => true,
-            'payload_sent' => $payload,
-            'response_type' => get_class($response),
-            'status' => method_exists($response, 'getStatusCode') ? $response->getStatusCode() : null,
-            'target' => method_exists($response, 'getTargetUrl') ? $response->getTargetUrl() : null,
-        ]);
+            $cargo = $course->cargos->first();
+            $planLabel = $cargo ? $cargo->name : $course->name;
+
+            $steps[] = 'begin transaction';
+            \DB::beginTransaction();
+
+            $steps[] = 'create StudyCycle';
+            $cycle = \App\Models\StudyCycle::create([
+                'user_id' => $user->id,
+                'course_id' => $course->id,
+                'name' => 'Plano Debug — '.$planLabel,
+                'weekly_tasks' => 10,
+                'daily_tasks' => 2,
+                'weekly_hours' => $payload['weekly_hours'],
+                'study_days' => $payload['study_days'] ?? [],
+                'min_session_minutes' => $payload['min_session_minutes'] ?? null,
+                'max_session_minutes' => $payload['max_session_minutes'] ?? null,
+                'status' => 'active',
+                'generated_at' => now(),
+                'onboarding_completed_at' => now(),
+            ]);
+            $steps[] = 'cycle created id=' . $cycle->id;
+
+            $steps[] = 'sync configuredSubjects';
+            $subjectPivot = collect($payload['subjects'])
+                ->mapWithKeys(fn (array $s) => [
+                    $s['subject_id'] => [
+                        'importance' => $s['importance'],
+                        'knowledge' => $s['knowledge'],
+                        'format' => 'pdf',
+                    ],
+                ])->all();
+            $cycle->configuredSubjects()->sync($subjectPivot);
+            $steps[] = 'synced subjects';
+
+            \DB::rollBack();
+            return response()->json(['ok' => true, 'steps' => $steps]);
+        } catch (\Throwable $e) {
+            try { \DB::rollBack(); } catch (\Throwable $_) {}
+            return response()->json([
+                'steps_completed' => $steps,
+                'error' => $e->getMessage(),
+                'class' => get_class($e),
+                'queries' => \DB::getQueryLog(),
+            ], 500);
+        }
     } catch (\Throwable $e) {
         return response()->json([
             'error' => $e->getMessage(),
