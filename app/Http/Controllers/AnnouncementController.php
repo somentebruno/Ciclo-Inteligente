@@ -28,10 +28,12 @@ class AnnouncementController extends Controller
         $uf = is_string($uf) && in_array(strtolower($uf), self::UFS, true) ? strtolower($uf) : '';
 
         $items = [];
+        $coverage = null;
         $unavailable = false;
 
         try {
             $items = $pci->announcements($q ?: null, $uf ?: null);
+            $coverage = $q === '' ? $pci->listCoverage() : null;
         } catch (RuntimeException $e) {
             report($e);
             $unavailable = true;
@@ -44,6 +46,7 @@ class AnnouncementController extends Controller
             'announcements' => array_slice($items, ($page - 1) * self::PER_PAGE, self::PER_PAGE),
             'filters' => ['q' => $q, 'uf' => $uf],
             'pagination' => ['page' => $page, 'lastPage' => $lastPage, 'total' => count($items)],
+            'coverage' => $coverage,
             'unavailable' => $unavailable,
         ]);
     }

@@ -22,16 +22,29 @@ class PciConcursosService
     public function announcements(?string $term, ?string $uf): array
     {
         if ($term !== null && $term !== '') {
-            return $this->fetch('pesquisar_concursos', array_filter(['termo' => $term, 'uf' => $uf]));
+            return $this->fetch('pesquisar_concursos', array_filter(['termo' => $term, 'uf' => $uf]))['items'];
         }
 
-        $items = $this->fetch('listar_concursos', []);
+        $items = $this->fetch('listar_concursos', [])['items'];
 
         if (! $uf) {
             return $items;
         }
 
         return array_values(array_filter($items, fn ($item) => strtolower((string) $item['uf']) === $uf));
+    }
+
+    /**
+     * PCI only returns part of the list when there is no search term.
+     *
+     * @return array{shown: int, total: int, url: ?string}|null null when the list is complete
+     */
+    public function listCoverage(): ?array
+    {
+        $list = $this->fetch('listar_concursos', []);
+        $shown = count($list['items']);
+
+        return $list['total'] > $shown ? ['shown' => $shown, 'total' => $list['total'], 'url' => $list['url']] : null;
     }
 
     private function fetch(string $tool, array $arguments): array
@@ -65,7 +78,11 @@ class PciConcursosService
             throw new RuntimeException("PCI Concursos returned an invalid response (HTTP {$response->status()})");
         }
 
-        return array_map($this->present(...), $payload['data']);
+        return [
+            'items' => array_map($this->present(...), $payload['data']),
+            'total' => (int) ($payload['meta']['total_encontrado'] ?? 0),
+            'url' => $this->httpsOnly($payload['meta']['link_lista'] ?? null),
+        ];
     }
 
     private function present(array $item): array

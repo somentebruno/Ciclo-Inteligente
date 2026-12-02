@@ -65,6 +65,23 @@ class AnnouncementPageTest extends TestCase
         Http::assertNotSent(fn ($r) => $r['params']['name'] === 'pesquisar_concursos');
     }
 
+    public function test_warns_when_the_list_without_term_is_partial(): void
+    {
+        $data = [['id' => 1, 'titulo' => 'X', 'uf' => 'MT']];
+        $meta = ['total_encontrado' => 457, 'link_lista' => 'https://example.com/todos'];
+
+        Http::fake(['*' => Http::response([
+            'result' => ['content' => [['type' => 'text', 'text' => json_encode(['meta' => $meta, 'data' => $data])]]],
+        ])]);
+
+        $this->visit('?uf=sp')->assertInertia(fn (Assert $page) => $page
+            ->where('coverage.shown', 1)
+            ->where('coverage.total', 457)
+            ->where('coverage.url', 'https://example.com/todos'));
+
+        $this->visit('?q=inss')->assertInertia(fn (Assert $page) => $page->where('coverage', null));
+    }
+
     public function test_shows_notice_when_pci_is_unavailable(): void
     {
         Http::fake(['*' => Http::response('', 500)]);

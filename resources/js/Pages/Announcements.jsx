@@ -94,7 +94,7 @@ function AnnouncementCard({ item }) {
     );
 }
 
-export default function Announcements({ announcements, filters, pagination, unavailable }) {
+export default function Announcements({ announcements, filters, pagination, coverage, unavailable }) {
     const [q, setQ] = useState(filters.q);
     const [uf, setUf] = useState(filters.uf);
 
@@ -154,6 +154,22 @@ export default function Announcements({ announcements, filters, pagination, unav
                     Criar plano personalizado →
                 </Link>
             </p>
+
+            {coverage && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                    Sem termo de busca, só {coverage.shown} de {coverage.total} editais abertos são carregados, e o
+                    filtro por estado vale apenas sobre eles. Digite um termo para pesquisar todos
+                    {coverage.url && (
+                        <>
+                            {' ou '}
+                            <a href={coverage.url} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+                                veja a lista completa na PCI
+                            </a>
+                        </>
+                    )}
+                    .
+                </p>
+            )}
 
             {announcements.length === 0 ? (
                 <div className={card + ' p-10 text-center text-sm text-slate-500 dark:text-slate-400'}>
