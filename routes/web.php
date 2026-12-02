@@ -78,6 +78,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/planos', [PlanController::class, 'index'])->name('planos');
     Route::post('/planos', [PlanController::class, 'store'])->name('planos.store');
+    Route::post('/planos/edital', [PlanController::class, 'storeFromAnnouncement'])->name('planos.edital.store');
     Route::get('/planos/novo', [PlanController::class, 'create'])->name('planos.create');
     Route::get('/planos/{cycle}', [PlanController::class, 'show'])->name('planos.show');
     Route::patch('/planos/{cycle}', [PlanController::class, 'update'])->name('planos.update');

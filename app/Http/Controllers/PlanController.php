@@ -11,6 +11,7 @@ use App\Models\Subject;
 use App\Models\Topic;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -130,6 +131,102 @@ class PlanController extends Controller
             'name' => $data['name'],
             'status' => 'active',
         ]);
+
+        $request->session()->put('active_cycle_id', $cycle->id);
+
+        return redirect()->route('planos.show', $cycle)->with('success', 'Plano criado.');
+    }
+
+    /**
+     * Create a private course + subjects/topics (optionally extracted from an
+     * edital PDF) + plan directly from an announcement in "Provas e Concursos".
+     */
+    public function storeFromAnnouncement(Request $request): RedirectResponse
+    {
+        $user = $this->currentUser($request);
+
+        $request->merge(['name' => trim((string) $request->input('name'))]);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'announcement_id' => ['nullable', 'integer', 'exists:announcements,id'],
+            'orgao' => ['nullable', 'string', 'max:255'],
+            'cargo' => ['nullable', 'string', 'max:255'],
+            'subjects' => ['required', 'array', 'min:1'],
+            'subjects.*.name' => ['required', 'string', 'max:255'],
+            'subjects.*.weight' => ['nullable', 'integer', 'between:1,5'],
+            'subjects.*.topics' => ['array'],
+            'subjects.*.topics.*' => ['string', 'max:1000'],
+        ]);
+
+        $palette = [
+            '#fecaca', '#fed7aa', '#fef08a', '#d9f99d', '#bbf7d0',
+            '#a7f3d0', '#99f6e4', '#a5f3fc', '#bae6fd', '#bfdbfe',
+            '#c7d2fe', '#ddd6fe', '#e9d5ff', '#f5d0fe', '#fbcfe8',
+        ];
+
+        $cycle = DB::transaction(function () use ($data, $user, $palette) {
+            $courseName = trim((string) ($data['cargo'] ?? '')) ?: $data['name'];
+            $baseSlug = Str::slug($courseName) ?: 'plano-edital';
+            do {
+                $courseSlug = $baseSlug.'-'.Str::lower(Str::random(6));
+            } while (Course::where('slug', $courseSlug)->exists());
+
+            $course = Course::create([
+                'user_id' => $user->id,
+                'announcement_id' => $data['announcement_id'] ?? null,
+                'name' => $courseName,
+                'orgao' => $data['orgao'] ?? null,
+                'slug' => $courseSlug,
+                'is_active' => true,
+            ]);
+
+            $subjectIndex = 0;
+            foreach ($data['subjects'] as $subjectData) {
+                $subjectName = trim($subjectData['name']);
+                if ($subjectName === '') {
+                    continue;
+                }
+
+                $subBase = Str::slug($subjectName) ?: 'disciplina';
+                $subSlug = $subBase;
+                $suffix = 2;
+                while (Subject::where('course_id', $course->id)->where('slug', $subSlug)->exists()) {
+                    $subSlug = $subBase.'-'.$suffix++;
+                }
+
+                $subject = Subject::create([
+                    'course_id' => $course->id,
+                    'name' => $subjectName,
+                    'slug' => $subSlug,
+                    'weight' => (int) ($subjectData['weight'] ?? 3),
+                    'difficulty' => 3,
+                    'color' => $palette[$subjectIndex % count($palette)],
+                ]);
+                $subjectIndex++;
+
+                $topics = collect($subjectData['topics'] ?? [])
+                    ->map(fn ($t) => trim((string) $t))
+                    ->filter(fn ($t) => $t !== '')
+                    ->values();
+
+                foreach ($topics as $topicIndex => $topicName) {
+                    Topic::create([
+                        'subject_id' => $subject->id,
+                        'parent_id' => null,
+                        'name' => $topicName,
+                        'order' => $topicIndex,
+                        'estimated_minutes' => 30,
+                    ]);
+                }
+            }
+
+            return StudyCycle::create([
+                'user_id' => $user->id,
+                'course_id' => $course->id,
+                'name' => $data['name'],
+                'status' => 'active',
+            ]);
+        });
 
         $request->session()->put('active_cycle_id', $cycle->id);
 
