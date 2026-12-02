@@ -6,6 +6,8 @@ import {
     ChevronUpIcon,
     MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
+import { CheckCircleIcon } from '@heroicons/react/24/solid';
+import AnnouncementDrawer from '@/Components/AnnouncementDrawer';
 import AppLayout from '@/Layouts/AppLayout';
 
 const UFS = 'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO'.split(' ');
@@ -18,7 +20,10 @@ const field =
 // Splits the string so that no timezone conversion can shift the day.
 const formatDate = (iso) => (iso ? iso.split('-').reverse().join('/') : null);
 
-function AnnouncementCard({ item }) {
+// Same rule as Announcement::normalize() on the server: lowercase, no accents.
+const normalize = (text) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+
+function AnnouncementCard({ item, selectedIndex, onSelect }) {
     const [open, setOpen] = useState(true);
     const [showAll, setShowAll] = useState(false);
 
@@ -71,28 +76,41 @@ function AnnouncementCard({ item }) {
             {open && positions.length > 0 && (
                 <div className="border-t border-slate-100 dark:border-slate-800">
                     <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {positions.map((position, index) => (
-                            <li
-                                key={index}
-                                className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm text-slate-600 dark:text-slate-300"
-                            >
-                                <span className="min-w-0 flex-1">{position}</span>
-                                <Link
-                                    href={`/onboarding?announcement=${item.id}&cargo=${encodeURIComponent(position)}`}
-                                    className="shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold text-brand-600 transition hover:bg-brand-50 dark:hover:bg-slate-800"
-                                >
-                                    Criar plano →
-                                </Link>
-                            </li>
-                        ))}
+                        {positions.map((position, index) => {
+                            const selected = selectedIndex === index;
+
+                            return (
+                                <li key={index}>
+                                    <button
+                                        type="button"
+                                        onClick={() => onSelect(index)}
+                                        aria-pressed={selected}
+                                        className={
+                                            'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition ' +
+                                            (selected
+                                                ? 'bg-brand-50 font-medium text-brand-700 dark:bg-brand-600/15 dark:text-brand-200'
+                                                : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800')
+                                        }
+                                    >
+                                        {selected ? (
+                                            <CheckCircleIcon className="h-5 w-5 shrink-0 text-brand-600" />
+                                        ) : (
+                                            <span className="h-5 w-5 shrink-0 rounded-full border-2 border-slate-300 dark:border-slate-600" />
+                                        )}
+                                        {position}
+                                    </button>
+                                </li>
+                            );
+                        })}
                     </ul>
-                    {!showAll && item.positions.length > VISIBLE_POSITIONS && (
+                    {item.positions.length > VISIBLE_POSITIONS && (
                         <button
                             type="button"
-                            onClick={() => setShowAll(true)}
+                            onClick={() => setShowAll((v) => !v)}
+                            aria-expanded={showAll}
                             className="px-4 py-3 text-xs font-semibold text-brand-600 hover:underline"
                         >
-                            Ver todos os cargos ({item.positionsTotal})
+                            {showAll ? 'Ver menos cargos' : `Ver todos os cargos (${item.positionsTotal})`}
                         </button>
                     )}
                     {item.url && item.positionsTotal > item.positions.length && (showAll || item.positions.length <= VISIBLE_POSITIONS) && (
@@ -112,6 +130,7 @@ function AnnouncementCard({ item }) {
 }
 
 export default function Announcements({ announcements, filters, pagination, updatedAt }) {
+    const [selected, setSelected] = useState(null);
     const [q, setQ] = useState(filters.q);
     const [uf, setUf] = useState(filters.uf);
 
@@ -179,7 +198,15 @@ export default function Announcements({ announcements, filters, pagination, upda
             ) : (
                 <ul className="space-y-4">
                     {announcements.map((item) => (
-                        <AnnouncementCard key={item.id} item={item} />
+                        <AnnouncementCard
+                            key={item.id}
+                            item={item}
+                            selectedIndex={selected?.item.id === item.id ? selected.index : null}
+                            onSelect={(index) => {
+                                const position = item.positions[index];
+                                setSelected({ item, index, position, content: item.contents[normalize(position)] ?? null });
+                            }}
+                        />
                     ))}
                 </ul>
             )}
@@ -193,6 +220,8 @@ export default function Announcements({ announcements, filters, pagination, upda
                     {pageButton('Próxima', pagination.page + 1, pagination.page >= pagination.lastPage)}
                 </nav>
             )}
+
+            <AnnouncementDrawer selection={selected} onClose={() => setSelected(null)} />
 
             <p className="text-center text-xs text-slate-400">Fonte: PCI Concursos{updatedAt && ` · atualizado em ${formatDate(updatedAt)}`}. A lista pode não
                 incluir todos os editais.

@@ -3,6 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Announcement;
+use App\Models\Cargo;
+use App\Models\Course;
+use App\Models\StudyCycle;
+use App\Models\Subject;
+use App\Models\Topic;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -75,5 +80,46 @@ class AnnouncementPageTest extends TestCase
                 ->where('filters.uf', '')
                 ->has('announcements', 1));
         }
+    }
+
+    private function linkedCourse(array $attributes = []): Course
+    {
+        $course = Course::create($attributes + [
+            'name' => 'Receita', 'slug' => 'receita', 'exam_board' => 'FGV', 'announcement_id' => 1, 'is_active' => true,
+        ]);
+        Cargo::create(['course_id' => $course->id, 'name' => 'Analista Tributário']);
+        $subject = Subject::create(['course_id' => $course->id, 'name' => 'Português', 'slug' => 'portugues']);
+        Topic::create(['subject_id' => $subject->id, 'name' => 'Crase', 'order' => 2]);
+        Topic::create(['subject_id' => $subject->id, 'name' => 'Concordância', 'order' => 1]);
+
+        return $course;
+    }
+
+    public function test_announcements_carry_the_content_linked_to_each_position(): void
+    {
+        $this->seedRows(1, ['positions' => ['ANALISTA TRIBUTARIO', 'AUDITOR']]);
+        $course = $this->linkedCourse();
+        foreach (range(1, 2) as $i) {
+            StudyCycle::create(['user_id' => User::factory()->create()->id, 'course_id' => $course->id, 'name' => "Plano {$i}"]);
+        }
+        $this->linkedCourse(['slug' => 'privado', 'user_id' => User::factory()->create()->id]);
+
+        $this->visit()->assertInertia(fn (Assert $page) => $page
+            ->where('announcements.0.contents', ['analista tributario' => [
+                'courseId' => $course->id, 'examBoard' => 'FGV', 'subjects' => 1, 'topics' => 2, 'students' => 2,
+            ]]));
+    }
+
+    public function test_lists_subjects_and_topics_of_a_catalog_course(): void
+    {
+        $course = $this->linkedCourse();
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->getJson("/announcements/courses/{$course->id}/subjects")
+            ->assertOk()
+            ->assertExactJson([['name' => 'Português', 'topics' => ['Concordância', 'Crase']]]);
+
+        $private = $this->linkedCourse(['slug' => 'privado', 'user_id' => $user->id]);
+        $this->getJson("/announcements/courses/{$private->id}/subjects")->assertNotFound();
     }
 }

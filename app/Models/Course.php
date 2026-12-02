@@ -24,6 +24,7 @@ class Course extends Model
 
     protected $fillable = [
         'user_id',
+        'announcement_id',
         'name',
         'orgao',
         'slug',
