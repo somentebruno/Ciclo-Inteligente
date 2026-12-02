@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Head, Link, usePage, router } from '@inertiajs/react';
 import { useTheme } from 'next-themes';
+import PlanSwitcher from '@/Components/PlanSwitcher';
 import {
     QuestionMarkCircleIcon,
     BellIcon,
@@ -50,7 +51,7 @@ function SidebarToggle({ collapsed, onToggle }) {
 
 /* --- Sidebar navigation ------------------------------------------------- */
 // "Disciplinas" sempre aponta para o plano atualmente selecionado (o mesmo
-// `currentPlan` do seletor no topo) — muda de destino conforme o plano ativo
+// `currentPlan` do seletor de plano no menu) — muda de destino conforme o plano ativo
 // muda, em vez de levar a uma lista genérica desvinculada do plano.
 function buildNavigation(currentPlan) {
     return [
@@ -72,7 +73,7 @@ function buildNavigation(currentPlan) {
     ];
 }
 
-function Sidebar({ currentUrl, currentPlan, onNavigate, collapsed = false, onToggle }) {
+function Sidebar({ currentUrl, currentPlan, userPlans = [], onNavigate, collapsed = false, onToggle }) {
     const navigation = buildNavigation(currentPlan);
 
     // Quando mais de um item aponta para o mesmo caminho (ex: "Disciplinas"
@@ -111,6 +112,10 @@ function Sidebar({ currentUrl, currentPlan, onNavigate, collapsed = false, onTog
                     <SidebarToggle collapsed={collapsed} onToggle={onToggle} />
                 </div>
             )}
+
+            <div className={collapsed ? 'px-2 pt-2' : 'px-3 pt-2'}>
+                <PlanSwitcher plans={userPlans} currentPlan={currentPlan} collapsed={collapsed} />
+            </div>
 
             <nav className={'flex-1 space-y-1 py-4 ' + (collapsed ? 'px-2' : 'px-3')}>
                 {navigation.map((item) => {
@@ -346,12 +351,6 @@ export default function AppLayout({ title, subtitle, children }) {
     };
     const { currentPlan, userPlans = [], auth } = props;
 
-    const handlePlanChange = (e) => {
-        const planId = e.target.value;
-        if (!planId || String(currentPlan?.id) === planId) return;
-        router.post(`/planos/${planId}/ativar`, {}, { preserveScroll: true });
-    };
-
     return (
         <div className="min-h-screen bg-[#F5F5F5] dark:bg-slate-950">
             {title ? <Head title={title} /> : null}
@@ -366,6 +365,7 @@ export default function AppLayout({ title, subtitle, children }) {
                 <Sidebar
                     currentUrl={url}
                     currentPlan={currentPlan}
+                    userPlans={userPlans}
                     collapsed={collapsed}
                     onToggle={toggleCollapsed}
                 />
@@ -382,6 +382,7 @@ export default function AppLayout({ title, subtitle, children }) {
                         <Sidebar
                             currentUrl={url}
                             currentPlan={currentPlan}
+                            userPlans={userPlans}
                             onNavigate={() => setMobileOpen(false)}
                         />
                     </aside>
@@ -404,26 +405,7 @@ export default function AppLayout({ title, subtitle, children }) {
                     theme={theme}
                     onThemeChange={setTheme}
                     isMounted={mounted}
-                >
-                    {!subtitle && userPlans.length > 1 ? (
-                        <select
-                            value={currentPlan?.id ?? ''}
-                            onChange={handlePlanChange}
-                            title="Trocar o plano ativo"
-                            className="rounded-md border-0 py-1 pl-2 pr-8 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200 focus:ring-2 focus:ring-brand-600"
-                        >
-                            {userPlans.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                    {p.name}
-                                </option>
-                            ))}
-                        </select>
-                    ) : !subtitle && currentPlan ? (
-                        <span className="text-xs text-slate-600">
-                            {currentPlan.name}
-                        </span>
-                    ) : null}
-                </TopBar>
+                />
 
                 <main className="px-4 py-6 sm:px-6 lg:px-8">{children}</main>
             </div>
