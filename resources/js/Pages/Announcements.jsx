@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Link, router } from '@inertiajs/react';
 import {
     BuildingLibraryIcon,
@@ -136,10 +136,23 @@ function AnnouncementCard({ item, selectedIndex, onSelect }) {
     );
 }
 
+const STATUS_FILTERS = [
+    { value: 'todos',     label: 'Todos' },
+    { value: 'aberto',    label: 'Aberto' },
+    { value: 'encerrado', label: 'Encerrado' },
+];
+
 export default function Announcements({ announcements, filters, pagination, updatedAt }) {
     const [selected, setSelected] = useState(null);
     const [q, setQ] = useState(filters.q);
     const [uf, setUf] = useState(filters.uf);
+    const [status, setStatus] = useState('todos');
+
+    const visibleAnnouncements = useMemo(() => {
+        if (status === 'aberto')    return announcements.filter((a) => !a.closed);
+        if (status === 'encerrado') return announcements.filter((a) => a.closed);
+        return announcements;
+    }, [announcements, status]);
 
     const visit = (params) =>
         router.get('/announcements', Object.fromEntries(Object.entries(params).filter(([, value]) => value)));
@@ -191,6 +204,34 @@ export default function Announcements({ announcements, filters, pagination, upda
                 </button>
             </form>
 
+            {/* Status filter pills */}
+            <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Filtrar:</span>
+                {STATUS_FILTERS.map((tab) => {
+                    const count = tab.value === 'aberto'
+                        ? announcements.filter((a) => !a.closed).length
+                        : tab.value === 'encerrado'
+                        ? announcements.filter((a) => a.closed).length
+                        : announcements.length;
+                    return (
+                        <button
+                            key={tab.value}
+                            type="button"
+                            onClick={() => setStatus(tab.value)}
+                            className={
+                                'rounded-full px-3 py-1 text-xs font-medium transition ' +
+                                (status === tab.value
+                                    ? 'bg-brand-600 text-white shadow-sm'
+                                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700')
+                            }
+                        >
+                            {tab.label}
+                            <span className="ml-1 opacity-70">({count})</span>
+                        </button>
+                    );
+                })}
+            </div>
+
             <p className="text-sm text-slate-500 dark:text-slate-400">
                 Não encontrou seu edital?{' '}
                 <Link href="/onboarding" className="font-semibold text-brand-600 hover:underline">
@@ -198,13 +239,13 @@ export default function Announcements({ announcements, filters, pagination, upda
                 </Link>
             </p>
 
-            {announcements.length === 0 ? (
+            {visibleAnnouncements.length === 0 ? (
                 <div className={card + ' p-10 text-center text-sm text-slate-500 dark:text-slate-400'}>
-                    {updatedAt ? 'Nenhum edital encontrado.' : 'Os editais ainda não foram importados.'}
+                    {updatedAt ? 'Nenhum edital encontrado para o filtro selecionado.' : 'Os editais ainda não foram importados.'}
                 </div>
             ) : (
                 <ul className="space-y-4">
-                    {announcements.map((item) => (
+                    {visibleAnnouncements.map((item) => (
                         <AnnouncementCard
                             key={item.id}
                             item={item}
