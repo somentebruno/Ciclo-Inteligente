@@ -39,11 +39,11 @@ trait ResolvesCurrentUser
         $activeId = $request->session()->get('active_cycle_id');
 
         $active = $activeId
-            ? $user->studyCycles()->whereKey($activeId)->first()
+            ? $user->studyCycles()->whereKey($activeId)->where('status', '!=', 'archived')->first()
             : null;
 
         if (! $active) {
-            $active = $user->studyCycles()->latest('id')->first();
+            $active = $user->studyCycles()->where('status', '!=', 'archived')->latest('id')->first();
 
             if ($active) {
                 $request->session()->put('active_cycle_id', $active->id);
