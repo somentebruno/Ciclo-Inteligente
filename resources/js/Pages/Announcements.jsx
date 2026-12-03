@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import {
     BuildingLibraryIcon,
@@ -11,6 +11,20 @@ import AnnouncementDrawer from '@/Components/AnnouncementDrawer';
 import AppLayout from '@/Layouts/AppLayout';
 
 const UFS = 'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO'.split(' ');
+
+const REGIONS = [
+    { value: 'norte',        label: 'Norte' },
+    { value: 'nordeste',     label: 'Nordeste' },
+    { value: 'centro-oeste', label: 'Centro-Oeste' },
+    { value: 'sudeste',      label: 'Sudeste' },
+    { value: 'sul',          label: 'Sul' },
+];
+
+const STATUS_OPTIONS = [
+    { value: 'todos',     label: 'Todos' },
+    { value: 'aberto',    label: 'Aberto' },
+    { value: 'encerrado', label: 'Encerrado' },
+];
 const VISIBLE_POSITIONS = 3;
 
 const card = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
@@ -136,31 +150,23 @@ function AnnouncementCard({ item, selectedIndex, onSelect }) {
     );
 }
 
-const STATUS_FILTERS = [
-    { value: 'todos',     label: 'Todos' },
-    { value: 'aberto',    label: 'Aberto' },
-    { value: 'encerrado', label: 'Encerrado' },
-];
-
-export default function Announcements({ announcements, filters, pagination, updatedAt }) {
+export default function Announcements({ announcements, filters, pagination, availableYears = [], updatedAt }) {
     const [selected, setSelected] = useState(null);
     const [q, setQ] = useState(filters.q);
     const [uf, setUf] = useState(filters.uf);
-    const [status, setStatus] = useState('todos');
-
-    const visibleAnnouncements = useMemo(() => {
-        if (status === 'aberto')    return announcements.filter((a) => !a.closed);
-        if (status === 'encerrado') return announcements.filter((a) => a.closed);
-        return announcements;
-    }, [announcements, status]);
 
     const visit = (params) =>
         router.get('/announcements', Object.fromEntries(Object.entries(params).filter(([, value]) => value)));
 
+    // Text + UF submit via button.
     const submit = (event) => {
         event.preventDefault();
-        visit({ q: q.trim(), uf });
+        visit({ q: q.trim(), uf, status: filters.status, region: filters.region, year: filters.year });
     };
+
+    // Instant-navigate helpers for the advanced filter selects/pills.
+    const setFilter = (key, value) =>
+        visit({ q, uf, status: filters.status, region: filters.region, year: filters.year, [key]: value });
 
     const pageButton = (label, page, disabled) => (
         <button
@@ -175,6 +181,7 @@ export default function Announcements({ announcements, filters, pagination, upda
 
     return (
         <div className="mx-auto max-w-5xl space-y-4">
+            {/* Main search bar */}
             <form onSubmit={submit} className={card + ' flex flex-col gap-2 p-3 sm:flex-row sm:items-center'}>
                 <div className="relative flex-1">
                     <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
@@ -191,45 +198,75 @@ export default function Announcements({ announcements, filters, pagination, upda
                 <select value={uf} onChange={(e) => setUf(e.target.value)} aria-label="Estado" className={field}>
                     <option value="">Todos os estados</option>
                     {UFS.map((sigla) => (
-                        <option key={sigla} value={sigla.toLowerCase()}>
-                            {sigla}
-                        </option>
+                        <option key={sigla} value={sigla.toLowerCase()}>{sigla}</option>
                     ))}
                 </select>
-                <button
-                    type="submit"
-                    className="rounded-lg bg-brand-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-brand-700"
-                >
+                <button type="submit" className="rounded-lg bg-brand-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-brand-700">
                     Buscar
                 </button>
             </form>
 
-            {/* Status filter pills */}
-            <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Filtrar:</span>
-                {STATUS_FILTERS.map((tab) => {
-                    const count = tab.value === 'aberto'
-                        ? announcements.filter((a) => !a.closed).length
-                        : tab.value === 'encerrado'
-                        ? announcements.filter((a) => a.closed).length
-                        : announcements.length;
-                    return (
+            {/* Advanced filters — each change navigates immediately */}
+            <div className="flex flex-wrap items-center gap-3">
+                {/* Status pills */}
+                <div className="flex gap-1.5">
+                    {STATUS_OPTIONS.map((opt) => (
                         <button
-                            key={tab.value}
+                            key={opt.value}
                             type="button"
-                            onClick={() => setStatus(tab.value)}
+                            onClick={() => setFilter('status', opt.value === 'todos' ? '' : opt.value)}
                             className={
                                 'rounded-full px-3 py-1 text-xs font-medium transition ' +
-                                (status === tab.value
+                                (filters.status === opt.value || (opt.value === 'todos' && !filters.status)
                                     ? 'bg-brand-600 text-white shadow-sm'
                                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700')
                             }
                         >
-                            {tab.label}
-                            <span className="ml-1 opacity-70">({count})</span>
+                            {opt.label}
                         </button>
-                    );
-                })}
+                    ))}
+                </div>
+
+                <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
+
+                {/* Region select */}
+                <select
+                    value={filters.region ?? ''}
+                    onChange={(e) => setFilter('region', e.target.value)}
+                    aria-label="Região"
+                    className={field + ' py-1'}
+                >
+                    <option value="">Todas as regiões</option>
+                    {REGIONS.map((r) => (
+                        <option key={r.value} value={r.value}>{r.label}</option>
+                    ))}
+                </select>
+
+                {/* Year select */}
+                <select
+                    value={filters.year ?? ''}
+                    onChange={(e) => setFilter('year', e.target.value)}
+                    aria-label="Ano"
+                    className={field + ' py-1'}
+                >
+                    <option value="">Todos os anos</option>
+                    {availableYears.map((y) => (
+                        <option key={y} value={y}>{y}</option>
+                    ))}
+                </select>
+
+                {/* Active filter count / clear */}
+                {(filters.status || filters.region || filters.year) && (
+                    <button
+                        type="button"
+                        onClick={() => visit({ q, uf })}
+                        className="text-xs text-slate-400 hover:text-slate-600 underline"
+                    >
+                        Limpar filtros
+                    </button>
+                )}
+
+                <span className="ml-auto text-xs text-slate-400">{pagination.total} editais</span>
             </div>
 
             <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -239,13 +276,13 @@ export default function Announcements({ announcements, filters, pagination, upda
                 </Link>
             </p>
 
-            {visibleAnnouncements.length === 0 ? (
+            {announcements.length === 0 ? (
                 <div className={card + ' p-10 text-center text-sm text-slate-500 dark:text-slate-400'}>
                     {updatedAt ? 'Nenhum edital encontrado para o filtro selecionado.' : 'Os editais ainda não foram importados.'}
                 </div>
             ) : (
                 <ul className="space-y-4">
-                    {visibleAnnouncements.map((item) => (
+                    {announcements.map((item) => (
                         <AnnouncementCard
                             key={item.id}
                             item={item}

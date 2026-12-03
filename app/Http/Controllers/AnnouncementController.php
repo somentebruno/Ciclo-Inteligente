@@ -22,39 +22,74 @@ class AnnouncementController extends Controller
         'pb', 'pe', 'pi', 'pr', 'rj', 'rn', 'ro', 'rr', 'rs', 'sc', 'se', 'sp', 'to',
     ];
 
+    private const REGION_UFS = [
+        'norte'        => ['AC', 'AM', 'AP', 'PA', 'RO', 'RR', 'TO'],
+        'nordeste'     => ['AL', 'BA', 'CE', 'MA', 'PB', 'PE', 'PI', 'RN', 'SE'],
+        'centro-oeste' => ['DF', 'GO', 'MS', 'MT'],
+        'sudeste'      => ['ES', 'MG', 'RJ', 'SP'],
+        'sul'          => ['PR', 'RS', 'SC'],
+    ];
+
     public function index(Request $request): Response
     {
-        // Query values may arrive as arrays, so anything that is not a string is ignored.
         $q = $request->query('q');
         $q = is_string($q) ? Str::limit(trim($q), 100, '') : '';
 
         $uf = $request->query('uf');
         $uf = is_string($uf) && in_array(strtolower($uf), self::UFS, true) ? strtolower($uf) : '';
 
+        $status = $request->query('status');
+        $status = in_array($status, ['aberto', 'encerrado'], true) ? $status : 'todos';
+
+        $region = $request->query('region');
+        $region = array_key_exists($region, self::REGION_UFS) ? $region : '';
+
+        $year = $request->query('year');
+        $year = is_numeric($year) && $year > 2000 ? (int) $year : null;
+
         $today = today()->toDateString();
 
-        // Open ones, closed ones still in the retention window, and every manual one.
-        $query = Announcement::query()->where(fn ($listed) => $listed
-            ->where('source', 'manual')
-            ->orWhereNull('ends_at')
-            ->orWhereDate('ends_at', '>=', today()->subDays(ImportAnnouncements::RETENTION_DAYS)));
+        // Show every record in the DB (retention is handled by the import command).
+        $query = Announcement::query();
 
-        if ($uf !== '') {
+        // Status filter
+        if ($status === 'aberto') {
+            $query->where(fn ($q) => $q->whereNull('ends_at')->orWhereDate('ends_at', '>=', today()));
+        } elseif ($status === 'encerrado') {
+            $query->whereNotNull('ends_at')->whereDate('ends_at', '<', today());
+        }
+
+        // Region beats individual UF when both are present.
+        if ($region !== '') {
+            $query->whereIn('uf', self::REGION_UFS[$region]);
+        } elseif ($uf !== '') {
             $query->where('uf', strtoupper($uf));
         }
 
-        // Every word must appear. "!" escapes the LIKE wildcards on both SQLite and Postgres.
+        // Year filter (PostgreSQL-safe).
+        if ($year !== null) {
+            $query->whereRaw("EXTRACT(YEAR FROM ends_at) = ?", [$year]);
+        }
+
+        // Full-text keyword search.
         foreach (preg_split('/\s+/', Announcement::normalize($q), -1, PREG_SPLIT_NO_EMPTY) as $word) {
             $word = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $word);
             $query->whereRaw("search_text like ? escape '!'", ["%{$word}%"]);
         }
 
+        // Available years for the year picker (derived from the unfiltered table).
+        $availableYears = Announcement::query()
+            ->whereNotNull('ends_at')
+            ->selectRaw("CAST(DATE_PART('year', ends_at) AS INTEGER) as year")
+            ->groupByRaw("DATE_PART('year', ends_at)")
+            ->orderByDesc('year')
+            ->pluck('year');
+
         $total = (clone $query)->count();
         $lastPage = max(1, (int) ceil($total / self::PER_PAGE));
         $page = min($lastPage, max(1, (int) $request->query('page', 1)));
 
-        // Open ones first (closest deadline first, undated last), then closed
-        // ones (most recently closed first).
+        // Open ones first (closest deadline, undated last), then most-recently closed.
         $closed = 'case when ends_at is not null and ends_at < ? then 1 else 0 end';
         $announcements = $query
             ->orderByRaw($closed, [$today])
@@ -68,28 +103,28 @@ class AnnouncementController extends Controller
         $contents = $this->contents($announcements->pluck('id')->all());
 
         $announcements = $announcements->map(fn (Announcement $item) => [
-            'id' => $item->id,
-            'title' => $item->title,
-            'uf' => $item->uf,
-            'summary' => $item->summary,
-            'startsAt' => $item->starts_at?->toDateString(),
-            'endsAt' => $item->ends_at?->toDateString(),
-            'closed' => $item->ends_at !== null && $item->ends_at->isBefore(today()),
-            'positions' => $item->positions,
+            'id'            => $item->id,
+            'title'         => $item->title,
+            'uf'            => $item->uf,
+            'summary'       => $item->summary,
+            'startsAt'      => $item->starts_at?->toDateString(),
+            'endsAt'        => $item->ends_at?->toDateString(),
+            'closed'        => $item->ends_at !== null && $item->ends_at->isBefore(today()),
+            'positions'     => $item->positions,
             'positionsTotal' => $item->positions_total,
-            'url' => $item->url,
-            'image' => $item->image,
-            // Keyed by normalized position name; an object even when empty.
-            'contents' => (object) ($contents[$item->id] ?? []),
+            'url'           => $item->url,
+            'image'         => $item->image,
+            'contents'      => (object) ($contents[$item->id] ?? []),
         ]);
 
         $updatedAt = Announcement::max('updated_at');
 
         return Inertia::render('Announcements', [
-            'announcements' => $announcements,
-            'filters' => ['q' => $q, 'uf' => $uf],
-            'pagination' => ['page' => $page, 'lastPage' => $lastPage, 'total' => $total],
-            'updatedAt' => $updatedAt ? Carbon::parse($updatedAt)->toDateString() : null,
+            'announcements'  => $announcements,
+            'filters'        => ['q' => $q, 'uf' => $uf, 'status' => $status, 'region' => $region, 'year' => $year],
+            'pagination'     => ['page' => $page, 'lastPage' => $lastPage, 'total' => $total],
+            'availableYears' => $availableYears,
+            'updatedAt'      => $updatedAt ? Carbon::parse($updatedAt)->toDateString() : null,
         ]);
     }
 
